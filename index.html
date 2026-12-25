@@ -1,0 +1,3041 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Một ngày ở tiệm bánh — Quy hoạch tuyến tính</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,500,20,1;0,9..144,600,20,1;0,9..144,700,20,1;1,9..144,500,20,1&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ===========================================
+   DESIGN TOKENS — ESPRESSO, BRIOCHE & COBALT
+   =========================================== */
+:root {
+  --stage-bg: #0c0908;
+  --slide-bg: #fbf7f0;
+
+  /* Dark theatrical palette */
+  --espresso: #15100e;
+  --espresso-2: #1f1714;
+  --espresso-card: rgba(255, 247, 235, 0.055);
+  --espresso-line: rgba(255, 241, 222, 0.14);
+  --ivory: #fffbf4;
+  --taupe: #cbbdb3;
+
+  /* Light editorial palette */
+  --cream: #fbf7f0;
+  --cream-2: #f3ece0;
+  --paper: #ffffff;
+  --ink: #1d1512;
+  --muted: #685b53;
+  --line: #e6dccd;
+  --line-strong: #d4c6b2;
+
+  /* Luminous brand accents */
+  --gold: #f3b859;
+  --gold-deep: #d98c24;
+  --gold-grad: linear-gradient(135deg, #f9d17b 0%, #efae48 52%, #dc8928 100%);
+
+  /* Semantic math colors (crisp, distinct, WCAG-friendly) */
+  --total: #d94e3b;     /* Terracotta Vermilion: x + y <= 100 */
+  --sweet: #c97b10;     /* Caramel Amber:        y <= 40 */
+  --flour: #1d5fa7;     /* Delft Cobalt:         2x + 3y <= 240 */
+  --emerald: #0f766e;   /* Jewel Emerald:        feasible region & optimal */
+  --emerald-dark: #09524c;
+  --emerald-soft: rgba(15, 118, 110, 0.15);
+
+  /* Typography (100% Vietnamese supported) */
+  --display: 'Fraunces', Georgia, serif;
+  --body: 'Be Vietnam Pro', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.22, 1.15, 0.36, 1);
+  --shadow-card: 0 22px 54px -26px rgba(29, 21, 18, 0.18), 0 2px 8px rgba(29, 21, 18, 0.04);
+  --shadow-float: 0 30px 70px -24px rgba(10, 7, 5, 0.45);
+
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===========================================
+   FIXED 16:9 STAGE: MANDATORY BASE STYLES
+   =========================================== */
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--stage-bg, #0c0908);
+  font-family: var(--body);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+.deck-viewport {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(243, 184, 89, 0.08), transparent 55%),
+    var(--stage-bg, #0c0908);
+}
+
+.deck-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  transform-origin: 0 0;
+  background: var(--slide-bg, #fbf7f0);
+  box-shadow: 0 40px 120px rgba(0, 0, 0, 0.65);
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  display: block;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  background: var(--slide-bg, #fbf7f0);
+  padding: 76px 112px 72px;
+  transition: opacity 0.45s var(--ease-out-expo), transform 0.6s var(--ease-out-expo);
+  transform: translate3d(28px, 0, 0) scale(0.992);
+}
+
+.slide.from-prev {
+  transform: translate3d(-28px, 0, 0) scale(0.992);
+}
+
+.slide.active,
+.slide.visible {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 2;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Subtle paper texture + warm corner glow on light slides */
+.slide::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 92% 10%, rgba(243, 184, 89, 0.14), transparent 42%),
+    radial-gradient(circle at 8% 92%, rgba(29, 95, 167, 0.055), transparent 45%),
+    radial-gradient(rgba(104, 91, 83, 0.075) 0.9px, transparent 0.9px);
+  background-size: 100% 100%, 100% 100%, 14px 14px;
+}
+
+.slide > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Dark slide theme */
+.slide-dark {
+  background:
+    radial-gradient(ellipse at 78% 28%, rgba(243, 184, 89, 0.18), transparent 48%),
+    radial-gradient(ellipse at 18% 82%, rgba(217, 78, 59, 0.13), transparent 46%),
+    radial-gradient(ellipse at 50% 120%, rgba(15, 118, 110, 0.14), transparent 52%),
+    var(--espresso);
+  color: var(--ivory);
+}
+
+.slide-dark::before {
+  background-image:
+    linear-gradient(90deg, rgba(255, 244, 224, 0.036) 1px, transparent 1px),
+    linear-gradient(rgba(255, 244, 224, 0.036) 1px, transparent 1px);
+  background-size: 72px 72px;
+  opacity: 0.9;
+}
+
+/* Subtle drafting corner marks on dark slides */
+.corner-mark {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+  opacity: 0.45;
+  z-index: 1;
+}
+.corner-mark::before,
+.corner-mark::after {
+  content: "";
+  position: absolute;
+  background: var(--gold);
+}
+.corner-mark::before { width: 22px; height: 1px; top: 10px; left: 0; }
+.corner-mark::after { width: 1px; height: 22px; left: 10px; top: 0; }
+.cm-tl { left: 42px; top: 38px; }
+.cm-tr { right: 42px; top: 38px; }
+.cm-bl { left: 42px; bottom: 38px; }
+.cm-br { right: 42px; bottom: 38px; }
+
+/* Ambient golden particle canvas for dark slides */
+.ambient-canvas {
+  position: absolute;
+  inset: 0;
+  width: 1920px;
+  height: 1080px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* ===========================================
+   SHARED TYPOGRAPHY & CHROME
+   =========================================== */
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font: 600 16px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--emerald);
+}
+.kicker::before {
+  content: "";
+  width: 40px;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--total), var(--gold));
+  transform-origin: left;
+}
+.slide-dark .kicker { color: var(--gold); }
+.slide-dark .kicker::before { background: var(--gold-grad); }
+
+h1, h2, h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: -0.032em;
+}
+h1 { font-size: 122px; line-height: 0.98; }
+h2 { font-size: 66px; line-height: 1.05; }
+p { font-size: 26px; line-height: 1.5; color: var(--muted); }
+
+.eyebrow {
+  font: 700 14px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--total);
+}
+
+.folio {
+  position: absolute;
+  bottom: 48px;
+  left: 112px;
+  right: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 500 15px var(--mono);
+  letter-spacing: 0.1em;
+  color: #8b7e74;
+  pointer-events: none;
+}
+.folio b { color: var(--total); font-weight: 700; }
+.folio .folio-topic { text-transform: uppercase; letter-spacing: 0.14em; font-size: 13px; opacity: 0.78; }
+.slide-dark .folio { color: rgba(255, 245, 232, 0.56); }
+.slide-dark .folio b { color: var(--gold); }
+
+.editable[contenteditable="true"] {
+  outline: 2px dashed var(--gold);
+  outline-offset: 6px;
+  border-radius: 8px;
+  cursor: text;
+}
+
+.ink-total { color: var(--total); }
+.ink-sweet { color: var(--sweet); }
+.ink-flour { color: var(--flour); }
+.ink-emerald { color: var(--emerald); }
+
+/* ===========================================
+   ANIMATIONS & STAGGER CHOREOGRAPHY
+   =========================================== */
+@keyframes ruleDraw {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+@keyframes orbitSlow { to { transform: rotate(360deg); } }
+@keyframes floatY {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-16px); }
+}
+@keyframes steamRise {
+  0% { transform: translateY(6px); opacity: 0; }
+  35% { opacity: 0.85; }
+  100% { transform: translateY(-20px); opacity: 0; }
+}
+@keyframes glowPulse {
+  0%, 100% { opacity: 0.6; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+@keyframes shimmerText {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+@keyframes sealPop {
+  0% { opacity: 0; transform: scale(0.68) rotate(-14deg); }
+  68% { opacity: 1; transform: scale(1.06) rotate(5deg); }
+  100% { opacity: 1; transform: scale(1) rotate(3deg); }
+}
+@keyframes lineDraw { to { stroke-dashoffset: 0; } }
+@keyframes ringBeacon {
+  0% { r: 10; opacity: 0.95; }
+  100% { r: 30; opacity: 0; }
+}
+@keyframes badgePop {
+  0% { transform: scale(0.8); opacity: 0; }
+  70% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes sheen {
+  0% { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(260%) skewX(-18deg); }
+}
+@keyframes confettiFall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.65s var(--ease-out-expo), transform 0.72s var(--ease-out-expo);
+}
+.reveal-scale {
+  opacity: 0;
+  transform: scale(0.93) translateY(14px);
+  transition: opacity 0.65s var(--ease-out-expo), transform 0.75s var(--ease-out-expo);
+}
+.slide.visible .reveal,
+.slide.visible .reveal-scale {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+.slide.visible .d1 { transition-delay: 0.06s; }
+.slide.visible .d2 { transition-delay: 0.14s; }
+.slide.visible .d3 { transition-delay: 0.22s; }
+.slide.visible .d4 { transition-delay: 0.30s; }
+.slide.visible .d5 { transition-delay: 0.38s; }
+.slide.visible .kicker::before { animation: ruleDraw 0.75s 0.1s var(--ease-out-expo) both; }
+
+/* Primary luminous button */
+.btn-gold {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gold-grad);
+  color: var(--espresso);
+  padding: 18px 34px;
+  font: 700 18px var(--body);
+  cursor: pointer;
+  box-shadow: 0 18px 42px -12px rgba(243, 184, 89, 0.55);
+  transition: transform 0.28s var(--ease-spring), box-shadow 0.28s ease;
+}
+.btn-gold::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.52), transparent);
+  transform: translateX(-140%) skewX(-18deg);
+}
+.btn-gold:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 24px 52px -10px rgba(243, 184, 89, 0.68);
+}
+.btn-gold:hover::after {
+  animation: sheen 0.85s ease forwards;
+}
+
+.btn-emerald {
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #139187 0%, #0f766e 100%);
+  color: #fff;
+  padding: 16px 28px;
+  font: 700 17px var(--body);
+  cursor: pointer;
+  box-shadow: 0 14px 32px -12px rgba(15, 118, 110, 0.5);
+  transition: transform 0.25s var(--ease-spring), box-shadow 0.25s ease;
+}
+.btn-emerald:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 38px -10px rgba(15, 118, 110, 0.62);
+}
+
+/* ===========================================
+   SLIDE 1 — COVER
+   =========================================== */
+.s1 .cover-grid {
+  display: grid;
+  grid-template-columns: 1fr 560px;
+  gap: 80px;
+  align-items: center;
+  margin-top: 76px;
+}
+.s1 h1 {
+  font-size: 132px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--ivory);
+}
+.s1 h1 .gold-word {
+  background: linear-gradient(100deg, #fff5dc 0%, #f7c86b 38%, #ff8b5e 72%, #f7c86b 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmerText 6s linear infinite;
+}
+.s1 .lead {
+  margin-top: 32px;
+  max-width: 780px;
+  font-size: 29px;
+  line-height: 1.5;
+  color: var(--taupe);
+}
+.s1 .cover-meta {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  margin-top: 52px;
+}
+.s1 .credit {
+  padding: 12px 20px;
+  border-radius: 999px;
+  border: 1px solid var(--espresso-line);
+  background: rgba(255, 246, 232, 0.05);
+  color: #e6d7c8;
+  font: 500 15px var(--mono);
+}
+
+.cover-orb {
+  position: relative;
+  width: 540px;
+  height: 540px;
+  display: grid;
+  place-items: center;
+  animation: floatY 6.5s ease-in-out infinite;
+}
+.cover-orb .aura {
+  position: absolute;
+  inset: -40px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(243, 184, 89, 0.28) 0%, rgba(217, 78, 59, 0.14) 38%, transparent 68%);
+  animation: glowPulse 5.5s ease-in-out infinite;
+}
+.cover-orb .ring-outer {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(243, 184, 89, 0.42);
+  animation: orbitSlow 50s linear infinite;
+}
+.cover-orb .ring-outer::before {
+  content: "";
+  position: absolute;
+  top: 40px;
+  left: 96px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 26px var(--gold), 0 0 8px #fff;
+}
+.cover-orb .ring-dashed {
+  position: absolute;
+  inset: 46px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(255, 198, 118, 0.35);
+  animation: orbitSlow 34s linear infinite reverse;
+}
+.cover-orb .medallion {
+  position: relative;
+  width: 356px;
+  height: 356px;
+  border-radius: 50%;
+  border: 1px solid rgba(243, 184, 89, 0.4);
+  background: radial-gradient(circle at 32% 28%, rgba(255, 224, 166, 0.16), rgba(29, 20, 16, 0.92) 72%);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.25), 0 36px 80px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.cover-orb .croissant-svg {
+  width: 215px;
+  height: 185px;
+  overflow: visible;
+  filter: drop-shadow(0 12px 24px rgba(243, 184, 89, 0.28));
+}
+.cover-orb .steam-1 { animation: steamRise 3.2s ease-in-out infinite; }
+.cover-orb .steam-2 { animation: steamRise 3.2s 1.1s ease-in-out infinite; }
+.cover-orb .steam-3 { animation: steamRise 3.2s 2.1s ease-in-out infinite; }
+.cover-orb .orb-label {
+  font: 600 13px var(--mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold);
+  opacity: 0.9;
+}
+
+.cover-tags {
+  position: absolute;
+  left: 112px;
+  right: 112px;
+  bottom: 50px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--espresso-line);
+  padding-top: 22px;
+  font: 500 14px var(--mono);
+  letter-spacing: 0.12em;
+  color: rgba(255, 244, 228, 0.6);
+}
+.cover-tags strong { color: var(--gold); }
+
+/* ===========================================
+   SLIDE 2 — HOOK POLL
+   =========================================== */
+.s2 h2 { margin-top: 28px; font-size: 72px; }
+.s2 .hook-sub { margin-top: 14px; font-size: 25px; max-width: 900px; }
+
+.poll {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 30px;
+  margin-top: 58px;
+}
+.poll-choice {
+  position: relative;
+  overflow: hidden;
+  min-height: 350px;
+  padding: 38px 36px;
+  border-radius: 28px;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+  color: var(--ink);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.32s var(--ease-spring), border-color 0.25s ease, box-shadow 0.3s ease;
+}
+.poll-choice::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(340px circle at var(--mx, 50%) var(--my, 20%), rgba(243, 184, 89, 0.18), transparent 65%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.poll-choice:hover {
+  transform: translateY(-10px);
+  border-color: var(--gold-deep);
+  box-shadow: 0 32px 64px -26px rgba(29, 21, 18, 0.26);
+}
+.poll-choice:hover::before { opacity: 1; }
+.poll-choice.selected {
+  background: linear-gradient(160deg, #fffdf8 0%, #eaf6f4 100%);
+  border-color: var(--emerald);
+  box-shadow: inset 0 0 0 2px var(--emerald), 0 28px 60px -24px rgba(15, 118, 110, 0.3);
+  transform: translateY(-8px);
+}
+.poll-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.poll-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font: 700 13px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: var(--cream-2);
+  color: var(--ink);
+}
+.poll-choice[data-choice="bread"] .poll-badge { background: rgba(217, 78, 59, 0.12); color: var(--total); }
+.poll-choice[data-choice="mix"] .poll-badge { background: rgba(15, 118, 110, 0.12); color: var(--emerald); }
+.poll-choice[data-choice="sweet"] .poll-badge { background: rgba(201, 123, 16, 0.14); color: var(--sweet); }
+.poll-check {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  display: grid;
+  place-items: center;
+  font: 700 16px var(--body);
+  color: transparent;
+  transition: all 0.25s var(--ease-spring);
+}
+.poll-choice.selected .poll-check {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #fff;
+  transform: scale(1.1);
+}
+.poll-choice strong {
+  display: block;
+  margin-top: 26px;
+  font: 600 44px/1.12 var(--display);
+  letter-spacing: -0.03em;
+}
+.poll-choice small {
+  display: block;
+  margin-top: 14px;
+  font-size: 20px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.poll-feedback {
+  margin-top: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 28px;
+  border-radius: 18px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--gold-deep);
+  box-shadow: var(--shadow-card);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--ink);
+  min-height: 68px;
+  transition: border-color 0.3s, background 0.3s;
+}
+.poll-feedback.picked {
+  border-left-color: var(--emerald);
+  background: #edf8f6;
+  color: var(--emerald-dark);
+}
+
+/* ===========================================
+   SLIDE 3 — CONTEXT & DATA CARDS
+   =========================================== */
+.s3 h2 { margin-top: 28px; font-size: 70px; }
+.s3 .data-intro { margin-top: 14px; font-size: 26px; max-width: 1080px; }
+
+.data-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 44px;
+  margin-top: 48px;
+  align-items: stretch;
+}
+.product-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px;
+}
+.prod-card {
+  border-radius: 28px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  padding: 36px 34px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.3s var(--ease-spring), box-shadow 0.3s ease;
+}
+.prod-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 30px 60px -24px rgba(29, 21, 18, 0.24);
+}
+.prod-card .icon-wrap {
+  width: 78px;
+  height: 78px;
+  border-radius: 22px;
+  display: grid;
+  place-items: center;
+}
+.prod-card.bread .icon-wrap { background: linear-gradient(135deg, rgba(217, 78, 59, 0.16), rgba(243, 184, 89, 0.22)); }
+.prod-card.sweet .icon-wrap { background: linear-gradient(135deg, rgba(201, 123, 16, 0.18), rgba(249, 209, 123, 0.28)); }
+.prod-card h3 { font-size: 40px; margin-top: 22px; color: var(--ink); }
+.prod-price {
+  margin-top: 12px;
+  font: 700 44px var(--mono);
+  letter-spacing: -0.04em;
+}
+.prod-card.bread .prod-price { color: var(--total); }
+.prod-card.sweet .prod-price { color: var(--sweet); }
+.prod-price span { font: 500 17px var(--body); color: var(--muted); letter-spacing: 0; }
+.prod-stats {
+  margin-top: 28px;
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 20px;
+  color: var(--muted);
+}
+.prod-stats b { color: var(--ink); }
+
+.constraint-vault {
+  border-radius: 30px;
+  padding: 40px 42px;
+  background:
+    radial-gradient(circle at 90% 10%, rgba(243, 184, 89, 0.26), transparent 52%),
+    linear-gradient(160deg, #1d1613 0%, #130e0c 100%);
+  color: var(--ivory);
+  box-shadow: var(--shadow-float);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.constraint-vault .vault-label {
+  font: 700 14px var(--mono);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.vault-big {
+  font: 700 116px/0.98 var(--display);
+  letter-spacing: 0.01em;
+  background: var(--gold-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  margin-top: 16px;
+}
+.vault-sub { font-size: 23px; color: var(--taupe); margin-top: 10px; }
+.vault-list {
+  margin-top: 30px;
+  border-top: 1px solid var(--espresso-line);
+  padding-top: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.vault-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 20px;
+  color: #ede1d4;
+}
+.vault-item code {
+  font: 600 17px var(--mono);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(243, 184, 89, 0.16);
+  color: var(--gold);
+}
+
+/* ===========================================
+   SLIDE 4 — MATH MODEL
+   =========================================== */
+.s4 h2 { margin-top: 28px; font-size: 66px; }
+.model-grid {
+  display: grid;
+  grid-template-columns: 490px 1fr;
+  gap: 64px;
+  margin-top: 52px;
+  align-items: start;
+}
+.var-panel {
+  border-radius: 28px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  padding: 36px 34px;
+  box-shadow: var(--shadow-card);
+}
+.var-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.var-row:last-of-type { border-bottom: 0; }
+.var-chip {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  font: 700 28px var(--mono);
+  color: #fff;
+  flex: none;
+}
+.var-chip.x { background: linear-gradient(135deg, #e76550, var(--total)); box-shadow: 0 12px 24px -10px rgba(217, 78, 59, 0.55); }
+.var-chip.y { background: linear-gradient(135deg, #e59922, var(--sweet)); box-shadow: 0 12px 24px -10px rgba(201, 123, 16, 0.5); }
+.var-row strong { display: block; font-size: 25px; color: var(--ink); }
+.var-row span { display: block; font-size: 17px; color: var(--muted); margin-top: 2px; }
+.domain-pill {
+  margin-top: 24px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: #edf7f5;
+  border: 1px solid rgba(15, 118, 110, 0.25);
+  color: var(--emerald-dark);
+  font-size: 18px;
+  line-height: 1.5;
+}
+.domain-pill strong { font-family: var(--mono); font-size: 20px; color: var(--emerald); }
+
+.equation-sheet {
+  border-radius: 30px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  padding: 36px 42px;
+  box-shadow: var(--shadow-card);
+}
+.eq-row {
+  display: grid;
+  grid-template-columns: 14px 310px 1fr;
+  gap: 18px;
+  align-items: center;
+  padding: 18px 16px;
+  border-radius: 16px;
+  margin-bottom: 10px;
+  background: var(--cream);
+  transition: transform 0.24s var(--ease-spring), background 0.24s ease;
+}
+.eq-row:hover { transform: translateX(8px); }
+.eq-dot { width: 14px; height: 14px; border-radius: 50%; }
+.eq-row.r-total .eq-dot { background: var(--total); box-shadow: 0 0 0 5px rgba(217, 78, 59, 0.16); }
+.eq-row.r-sweet .eq-dot { background: var(--sweet); box-shadow: 0 0 0 5px rgba(201, 123, 16, 0.16); }
+.eq-row.r-flour .eq-dot { background: var(--flour); box-shadow: 0 0 0 5px rgba(29, 95, 167, 0.16); }
+.eq-row.r-pos .eq-dot { background: var(--emerald); box-shadow: 0 0 0 5px rgba(15, 118, 110, 0.16); }
+.eq-row span { font-size: 20px; color: var(--muted); font-weight: 500; }
+.eq-row strong { font: 700 32px var(--mono); letter-spacing: -0.02em; }
+
+.objective-box {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 24px;
+  padding: 28px 34px;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 90% 20%, rgba(243, 184, 89, 0.28), transparent 55%),
+    var(--espresso);
+  color: var(--ivory);
+  box-shadow: 0 22px 46px -18px rgba(21, 16, 14, 0.45);
+}
+.objective-box .ob-label {
+  font: 700 13px var(--mono);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.objective-box .ob-sub { font-size: 16px; color: var(--taupe); margin-top: 4px; }
+.objective-box strong {
+  font: 700 31px var(--mono);
+  background: var(--gold-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.mapping-note { margin-top: 18px; font-size: 19px; color: var(--muted); }
+
+/* ===========================================
+   SHARED PLOT SVG STYLES
+   =========================================== */
+.plot-card {
+  position: relative;
+  border-radius: 28px;
+  padding: 20px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  box-shadow: var(--shadow-card);
+}
+.plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  background: #fffdf9;
+}
+.plot text { font-family: var(--mono); fill: #6e625a; font-size: 13px; }
+.plot .axis { stroke: var(--ink); stroke-width: 2.2; stroke-linecap: round; }
+.plot .grid { stroke: #ede5d9; stroke-width: 1; }
+.plot .total-line { stroke: var(--total); stroke-width: 4; stroke-linecap: round; }
+.plot .sweet-line { stroke: var(--sweet); stroke-width: 4; stroke-dasharray: 10 7; stroke-linecap: round; }
+.plot .flour-line { stroke: var(--flour); stroke-width: 4; stroke-dasharray: 3 7; stroke-linecap: round; }
+.plot .feasible-fill { fill: rgba(15, 118, 110, 0.18); stroke: var(--emerald); stroke-width: 3.5; stroke-linejoin: round; }
+.plot .vtx { fill: var(--paper); stroke: var(--emerald); stroke-width: 4; }
+.plot .vtx-best { fill: var(--gold); stroke: var(--espresso); stroke-width: 3.5; }
+.plot .vertex-label {
+  font: 700 13.5px var(--body);
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: #fffdf9;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.plot .plot-label {
+  font: 700 12.5px var(--mono);
+  paint-order: stroke;
+  stroke: #fffdf9;
+  stroke-width: 4.5px;
+  stroke-linejoin: round;
+}
+
+/* Build step clip-path animations (preserves crisp solid/dashed/dotted stroke styles!) */
+.plot .build-layer { opacity: 0; transition: opacity 0.45s ease; }
+.plot .build-line { opacity: 0.22; transition: opacity 0.45s ease; }
+.plot .build-clip-rect { transition: width 0.75s var(--ease-out-expo); }
+
+.build-slide[data-build="1"] .build-total,
+.build-slide[data-build="2"] .build-total,
+.build-slide[data-build="3"] .build-total,
+.build-slide[data-build="4"] .build-total { opacity: 0.92; }
+.build-slide[data-build="1"] .bl-total,
+.build-slide[data-build="2"] .bl-total,
+.build-slide[data-build="3"] .bl-total,
+.build-slide[data-build="4"] .bl-total { opacity: 1; }
+
+.build-slide[data-build="2"] .build-sweet,
+.build-slide[data-build="3"] .build-sweet,
+.build-slide[data-build="4"] .build-sweet { opacity: 0.92; }
+.build-slide[data-build="2"] .bl-sweet,
+.build-slide[data-build="3"] .bl-sweet,
+.build-slide[data-build="4"] .bl-sweet { opacity: 1; }
+
+.build-slide[data-build="3"] .build-flour,
+.build-slide[data-build="4"] .build-flour { opacity: 0.92; }
+.build-slide[data-build="3"] .bl-flour,
+.build-slide[data-build="4"] .bl-flour { opacity: 1; }
+
+.build-feasible {
+  opacity: 0;
+  transform: scale(0.84);
+  transform-origin: 76px 364px;
+  transition: opacity 0.55s ease, transform 0.7s var(--ease-spring);
+}
+.build-slide[data-build="4"] .build-feasible { opacity: 1; transform: scale(1); }
+
+/* ===========================================
+   SLIDE 5 — BUILD REGION
+   =========================================== */
+.s5 h2 { margin-top: 26px; font-size: 62px; }
+.build-layout {
+  display: grid;
+  grid-template-columns: 960px 1fr;
+  gap: 56px;
+  align-items: center;
+  margin-top: 26px;
+}
+.build-side {
+  border-radius: 28px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-top: 6px solid var(--emerald);
+  padding: 34px 36px;
+  box-shadow: var(--shadow-card);
+  min-height: 480px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.step-pills {
+  display: flex;
+  gap: 8px;
+}
+.step-pill {
+  flex: 1;
+  height: 40px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--cream);
+  font: 700 14px var(--mono);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.22s var(--ease-spring);
+}
+.step-pill:hover { border-color: var(--emerald); color: var(--emerald); }
+.step-pill.on {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #fff;
+  box-shadow: 0 8px 18px -8px rgba(15, 118, 110, 0.55);
+}
+.build-side h3 { font-size: 38px; margin-top: 22px; line-height: 1.12; color: var(--ink); }
+.build-side p { font-size: 21px; margin-top: 14px; line-height: 1.55; }
+.build-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--cream);
+}
+.build-legend span { display: flex; align-items: center; gap: 12px; font-size: 17px; font-weight: 500; color: var(--ink); }
+.line-key { width: 34px; height: 4px; border-radius: 4px; display: inline-block; }
+.line-key.total { background: var(--total); }
+.line-key.sweet { background: repeating-linear-gradient(90deg, var(--sweet) 0 8px, transparent 8px 13px); }
+.line-key.flour { background: repeating-linear-gradient(90deg, var(--flour) 0 4px, transparent 4px 9px); }
+.line-key.region { height: 14px; background: rgba(15, 118, 110, 0.24); border: 2px solid var(--emerald); }
+.build-controls { display: flex; align-items: center; gap: 16px; margin-top: 22px; }
+.build-controls small { font: 500 13px var(--mono); color: var(--muted); }
+
+/* ===========================================
+   SLIDE 6 — ISO-PROFIT & INTERACTIVE PROBE
+   =========================================== */
+.s6 { background: #f5efe4; }
+.s6 h2 { margin-top: 26px; font-size: 62px; }
+.explore-grid {
+  display: grid;
+  grid-template-columns: 920px 1fr;
+  gap: 54px;
+  align-items: start;
+  margin-top: 28px;
+}
+.plot-wrap .plot { cursor: crosshair; touch-action: none; }
+.objective-line {
+  stroke: #d94e3b;
+  stroke-width: 5.5;
+  stroke-dasharray: 12 7;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 8px rgba(217, 78, 59, 0.45));
+  pointer-events: none;
+}
+.beacon-ring {
+  fill: none;
+  stroke: var(--gold-deep);
+  stroke-width: 3;
+  opacity: 0;
+  pointer-events: none;
+}
+.beacon-ring.on { animation: ringBeacon 1.6s ease-out infinite; }
+.objective-hit {
+  fill: var(--gold);
+  stroke: var(--espresso);
+  stroke-width: 3.5;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.objective-hit.on { opacity: 1; }
+.probe-dot { fill: var(--espresso); stroke: var(--gold); stroke-width: 3.5; display: none; pointer-events: none; }
+.probe-box {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  border-radius: 16px;
+  background: var(--espresso);
+  color: var(--ivory);
+  padding: 14px 20px;
+  font: 500 15px var(--mono);
+}
+.probe-box b { color: var(--gold); }
+
+.explore-controls {
+  border-radius: 28px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  padding: 32px 34px;
+  box-shadow: var(--shadow-card);
+}
+.explore-controls label {
+  display: block;
+  font: 700 14px var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--emerald);
+}
+.profit-readout {
+  margin-top: 10px;
+  font: 700 50px var(--mono);
+  letter-spacing: -0.04em;
+  color: var(--total);
+}
+.profit-readout.is-max { color: var(--emerald); }
+
+/* Custom sleek range slider */
+.styled-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 12px;
+  margin-top: 18px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--emerald) 0%, var(--gold-deep) 85%, var(--total) 100%);
+  outline: none;
+  cursor: pointer;
+}
+.styled-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--espresso);
+  border: 4px solid var(--gold);
+  box-shadow: 0 6px 16px rgba(21, 16, 14, 0.35);
+  transition: transform 0.18s ease;
+}
+.styled-range::-webkit-slider-thumb:hover { transform: scale(1.15); }
+.styled-range::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--espresso);
+  border: 4px solid var(--gold);
+  cursor: pointer;
+}
+
+.preset-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 20px;
+}
+.chip-btn {
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--cream);
+  font: 600 14px var(--mono);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.2s var(--ease-spring);
+}
+.chip-btn:hover { border-color: var(--espresso); background: #fff; transform: translateY(-2px); }
+.chip-btn.gold {
+  background: rgba(243, 184, 89, 0.22);
+  border-color: var(--gold-deep);
+  color: #704103;
+}
+
+.explore-status {
+  margin-top: 20px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.48;
+  background: #eaf6f4;
+  border-left: 5px solid var(--emerald);
+  color: var(--emerald-dark);
+}
+.explore-status.bad {
+  background: #fdf0ed;
+  border-left-color: var(--total);
+  color: #8f2a1d;
+}
+.explore-status.max {
+  background: linear-gradient(135deg, #fff5e0 0%, #eaf6f4 100%);
+  border-left-color: var(--gold-deep);
+  color: var(--espresso);
+}
+.math-insight {
+  margin-top: 18px;
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: #f0f5fc;
+  border-left: 4px solid var(--flour);
+  font-size: 17px;
+  line-height: 1.52;
+  color: #26405e;
+}
+.math-insight b { color: var(--flour); }
+
+/* ===========================================
+   SLIDE 7 — VERTEX TABLE + UTILIZATION BARS
+   =========================================== */
+.s7 h2 { margin-top: 26px; font-size: 64px; }
+.table-shell {
+  margin-top: 38px;
+  border-radius: 28px;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
+.vertex-table { width: 100%; border-collapse: collapse; font-size: 20px; }
+.vertex-table th {
+  text-align: left;
+  background: var(--espresso);
+  color: var(--gold);
+  padding: 20px 22px;
+  font: 600 13.5px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.vertex-table td {
+  padding: 22px 22px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.vertex-table tr:last-child td { border-bottom: 0; }
+.vertex-table td.right, .vertex-table th.right { text-align: right; }
+.vertex-table tbody tr { transition: background 0.2s, transform 0.2s; }
+.vertex-table tbody tr:hover { background: #fcf7ee; }
+.vertex-table tr.optimal {
+  background: linear-gradient(90deg, rgba(15, 118, 110, 0.13) 0%, rgba(243, 184, 89, 0.16) 100%);
+  color: var(--emerald-dark);
+  font-weight: 700;
+}
+.vertex-table tr.optimal td:first-child { border-left: 6px solid var(--emerald); }
+.opt-tag {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--emerald);
+  color: #fff;
+  font: 700 11px var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mini-meter {
+  width: 120px;
+  height: 8px;
+  border-radius: 99px;
+  background: #e9e1d5;
+  overflow: hidden;
+  margin-top: 6px;
+}
+.mini-meter i { display: block; height: 100%; border-radius: 99px; }
+.meter-total { background: var(--total); }
+.meter-sweet { background: var(--sweet); }
+.meter-flour { background: var(--flour); }
+.meter-full { background: var(--emerald); }
+
+.vertex-summary {
+  margin-top: 28px;
+  border-radius: 26px;
+  padding: 28px 38px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(243, 184, 89, 0.28), transparent 45%),
+    var(--espresso);
+  color: var(--ivory);
+  box-shadow: var(--shadow-float);
+}
+.vertex-summary .sum-left { display: flex; align-items: baseline; gap: 22px; }
+.vertex-summary .sum-kicker { font: 700 14px var(--mono); letter-spacing: 0.14em; color: var(--gold); text-transform: uppercase; }
+.vertex-summary strong {
+  font: 700 54px var(--display);
+  background: var(--gold-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.vertex-summary .sum-badges { display: flex; gap: 12px; }
+.sum-badge {
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(243, 184, 89, 0.35);
+  background: rgba(255, 246, 232, 0.08);
+  font: 600 15px var(--mono);
+  color: #f6e7cf;
+}
+
+/* ===========================================
+   SLIDE 8 — SENSITIVITY SIMULATOR + LIVE MORPHING GRAPH
+   =========================================== */
+.s8 h2 { margin-top: 26px; font-size: 62px; }
+.sim-layout {
+  display: grid;
+  grid-template-columns: 420px 460px 1fr;
+  gap: 32px;
+  margin-top: 32px;
+  align-items: stretch;
+}
+.sim-controls {
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 90% 10%, rgba(243, 184, 89, 0.22), transparent 55%),
+    var(--espresso);
+  color: var(--ivory);
+  padding: 28px 30px;
+  box-shadow: var(--shadow-float);
+}
+.sim-controls label {
+  display: block;
+  color: var(--gold);
+  font: 600 12.5px var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin: 16px 0 8px;
+}
+.sim-controls label:first-of-type { margin-top: 0; }
+.sim-controls input {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(255, 241, 222, 0.24);
+  background: rgba(255, 245, 232, 0.08);
+  color: var(--ivory);
+  font: 700 22px var(--mono);
+}
+.sim-controls input:focus { outline: none; border-color: var(--gold); background: rgba(255, 245, 232, 0.13); }
+.sim-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 20px;
+}
+.sim-preset-btn {
+  padding: 10px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(243, 184, 89, 0.35);
+  background: rgba(243, 184, 89, 0.12);
+  color: #fde4b4;
+  font: 600 12.5px var(--body);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.sim-preset-btn:hover { background: var(--gold); color: var(--espresso); }
+.sim-result {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(15, 118, 110, 0.24);
+  border: 1px solid rgba(45, 212, 191, 0.35);
+  color: #e6fffb;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.sim-result b { color: var(--gold); }
+
+.sim-plot-card {
+  border-radius: 28px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  padding: 20px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.sim-plot-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--cream);
+  font: 600 12px var(--mono);
+  color: var(--muted);
+}
+.sim-plot-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sim-dot-key { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); border: 2px solid var(--espresso); display: inline-block; }
+.sim-line-key { width: 18px; height: 3px; background: repeating-linear-gradient(90deg, var(--flour) 0 4px, transparent 4px 7px); display: inline-block; }
+.sim-plot-title { font: 700 13px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 4px 6px 10px; }
+
+.sim-table-shell {
+  border-radius: 28px;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+}
+.sim-table { width: 100%; border-collapse: collapse; font-size: 16.5px; }
+.sim-table th {
+  text-align: right;
+  background: var(--cream-2);
+  color: var(--ink);
+  padding: 15px 14px;
+  font: 700 11.5px var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sim-table th:first-child, .sim-table td:first-child { text-align: left; }
+.sim-table td { text-align: right; padding: 17px 14px; border-bottom: 1px solid var(--line); font-family: var(--mono); }
+.sim-table tr:last-child td { border-bottom: 0; }
+.sim-table tr.optimal {
+  background: linear-gradient(90deg, rgba(15, 118, 110, 0.14), rgba(243, 184, 89, 0.16));
+  color: var(--emerald-dark);
+  font-weight: 700;
+}
+.sim-caption { margin: 0; padding: 14px 18px; border-top: 1px solid var(--line); background: var(--cream); font-size: 14.5px; color: var(--muted); line-height: 1.5; }
+.sim-right-col { display: flex; flex-direction: column; justify-content: space-between; border-radius: 28px; overflow: hidden; border: 1.5px solid var(--line); background: var(--paper); box-shadow: var(--shadow-card); }
+
+/* ===========================================
+   SLIDE 9 — ASSUMPTIONS (DARK BEAT)
+   =========================================== */
+.s9 h2 { margin-top: 28px; font-size: 72px; max-width: 1120px; color: var(--ivory); }
+.assumption-list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 28px;
+  margin-top: 62px;
+}
+.assumption {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  padding: 38px 34px;
+  min-height: 310px;
+  background: var(--espresso-card);
+  border: 1px solid var(--espresso-line);
+  border-top: 4px solid var(--gold);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.3s var(--ease-spring), border-color 0.25s, background 0.25s;
+}
+.assumption:hover {
+  transform: translateY(-8px);
+  border-color: var(--gold);
+  background: rgba(255, 246, 232, 0.09);
+}
+.assumption-top { display: flex; align-items: center; justify-content: space-between; }
+.assumption .idx { font: 700 13px var(--mono); letter-spacing: 0.14em; color: var(--gold); }
+.assumption .a-icon {
+  width: 52px; height: 52px; border-radius: 16px;
+  background: rgba(243, 184, 89, 0.14);
+  border: 1px solid rgba(243, 184, 89, 0.32);
+  display: grid; place-items: center;
+}
+.assumption h3 { font-size: 32px; color: var(--ivory); margin-top: 26px; }
+.assumption p { font-size: 20px; color: var(--taupe); margin-top: 12px; line-height: 1.5; }
+.s9 .closing-thought {
+  margin-top: 46px;
+  display: inline-block;
+  padding: 18px 28px;
+  border-radius: 18px;
+  border: 1px solid rgba(243, 184, 89, 0.3);
+  background: rgba(243, 184, 89, 0.08);
+  font-size: 22px;
+  color: #f6e6cc;
+}
+
+/* ===========================================
+   SLIDE 10 — MINI QUIZ
+   =========================================== */
+.s10 h2 { margin-top: 26px; font-size: 64px; }
+.quiz-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 54px;
+  margin-top: 42px;
+  align-items: start;
+}
+.quiz-question {
+  font: 600 34px/1.36 var(--display);
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+.quiz-question mark {
+  background: rgba(243, 184, 89, 0.34);
+  color: var(--espresso);
+  padding: 2px 10px;
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+.quiz-options { display: flex; gap: 18px; margin-top: 34px; }
+.quiz-options button {
+  flex: 1;
+  min-height: 78px;
+  border-radius: 20px;
+  border: 2px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow-card);
+  font: 700 22px var(--body);
+  color: var(--ink);
+  cursor: pointer;
+  transition: all 0.25s var(--ease-spring);
+}
+.quiz-options button:hover { transform: translateY(-4px); border-color: var(--emerald); }
+.quiz-options button.chosen-yes { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+.quiz-options button.chosen-no { background: var(--total); border-color: var(--total); color: #fff; }
+
+.quiz-response {
+  margin-top: 30px;
+  border-radius: 22px;
+  padding: 24px 28px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  border-left: 6px solid var(--gold-deep);
+  box-shadow: var(--shadow-card);
+  font-size: 20px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.quiz-response.correct { border-left-color: var(--emerald); background: #edf8f6; }
+.quiz-checks {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.q-check {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--cream);
+  font: 600 15px var(--mono);
+  color: var(--muted);
+  text-align: center;
+  transition: all 0.3s var(--ease-spring);
+}
+.quiz-response.correct .q-check {
+  background: rgba(15, 118, 110, 0.14);
+  color: var(--emerald-dark);
+  animation: badgePop 0.45s var(--ease-spring) both;
+}
+.quiz-plot-wrap { position: relative; }
+.confetti-layer { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.confetti-piece {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  animation: confettiFall 0.95s ease-out forwards;
+}
+
+/* ===========================================
+   SLIDE 11 — CONCLUSION (DARK FINALE)
+   =========================================== */
+.conclusion-grid {
+  display: grid;
+  grid-template-columns: 1fr 440px;
+  gap: 80px;
+  align-items: center;
+  margin-top: 66px;
+}
+.s11 h2 { font-size: 92px; line-height: 1.02; color: var(--ivory); }
+.s11 .takeaway-copy { margin-top: 28px; font-size: 27px; color: var(--taupe); max-width: 820px; }
+.s11 .takeaway-copy b { color: var(--gold); }
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 42px;
+  max-width: 820px;
+}
+.kpi-card {
+  border-radius: 20px;
+  padding: 20px 22px;
+  border: 1px solid var(--espresso-line);
+  background: rgba(255, 246, 232, 0.055);
+}
+.kpi-card strong { display: block; font: 700 34px var(--mono); color: var(--gold); }
+.kpi-card span { display: block; font-size: 15px; color: var(--taupe); margin-top: 6px; }
+
+.result-seal {
+  position: relative;
+  width: 410px;
+  height: 410px;
+  border-radius: 50%;
+  background: var(--gold-grad);
+  color: var(--espresso);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(3deg);
+  box-shadow: 0 32px 90px rgba(243, 184, 89, 0.34), inset 0 2px 0 rgba(255, 255, 255, 0.5);
+}
+.result-seal::before {
+  content: "";
+  position: absolute;
+  inset: 16px;
+  border-radius: 50%;
+  border: 2px dashed rgba(21, 16, 14, 0.35);
+}
+.s11.visible .result-seal { animation: sealPop 0.85s 0.28s var(--ease-spring) both; }
+.result-seal span { font: 700 13px var(--mono); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.8; }
+.result-seal strong { font: 700 76px var(--display); margin: 8px 0; letter-spacing: -0.04em; }
+.result-seal small { font: 700 22px var(--mono); }
+
+.s11 .quote {
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--espresso-line);
+  font: italic 500 26px/1.45 var(--display);
+  color: #f3e4cd;
+  max-width: 1320px;
+}
+
+/* ===========================================
+   SLIDE 12 — Q&A
+   =========================================== */
+.s12 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.qa-ring-wrap {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.qa-ring {
+  position: absolute;
+  width: 680px;
+  height: 680px;
+  border-radius: 50%;
+  border: 1px solid rgba(243, 184, 89, 0.22);
+  animation: orbitSlow 60s linear infinite;
+}
+.qa-ring-2 {
+  position: absolute;
+  width: 500px;
+  height: 500px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(243, 184, 89, 0.25);
+  animation: orbitSlow 40s linear infinite reverse;
+}
+.s12 .kicker { justify-content: center; }
+.s12 h2 {
+  font-size: 136px;
+  margin-top: 26px;
+  background: linear-gradient(110deg, #fffbf4 0%, #f7cb70 48%, #ff8b5e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.s12 .qa-sub { margin: 26px auto 0; max-width: 820px; font-size: 27px; color: var(--taupe); }
+.s12 .qa-mark { margin: 42px auto 0; width: 110px; height: 5px; border-radius: 99px; background: var(--gold-grad); }
+.s12 .thanks {
+  margin-top: 32px;
+  font: 600 15px var(--mono);
+  letter-spacing: 0.16em;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+
+/* ===========================================
+   PRESENTER CONTROLS & OVERVIEW
+   =========================================== */
+.deck-controls {
+  position: fixed;
+  z-index: 1000;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 20px);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border: 1px solid rgba(243, 184, 89, 0.28);
+  border-radius: 999px;
+  background: rgba(21, 16, 14, 0.88);
+  color: var(--ivory);
+  font: 600 12px var(--mono);
+  white-space: nowrap;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  transition: opacity 0.35s, transform 0.35s;
+}
+#count { white-space: nowrap; }
+@media (max-width: 560px) {
+  .deck-controls { gap: 6px; padding: 7px 11px; }
+  .deck-controls .progress, .deck-controls .timer { display: none !important; }
+}
+body.controls-hidden .deck-controls {
+  opacity: 0;
+  transform: translate(-50%, 14px);
+  pointer-events: none;
+}
+.deck-controls button {
+  min-width: 30px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ivory);
+  font: 600 14px var(--body);
+  cursor: pointer;
+  transition: color 0.18s, background 0.18s;
+}
+.deck-controls button:hover { color: var(--gold); background: rgba(243, 184, 89, 0.12); }
+.deck-controls button:focus-visible, .btn-gold:focus-visible, .btn-emerald:focus-visible, .edit-toggle:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+.progress { width: 92px; height: 4px; background: rgba(255, 255, 255, 0.18); border-radius: 99px; overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--gold-grad); transition: width 0.45s var(--ease-out-expo); }
+.timer { min-width: 54px !important; font: 600 12px var(--mono) !important; color: var(--gold) !important; }
+
+.speaker-notes {
+  position: fixed;
+  z-index: 1001;
+  right: 22px;
+  top: 22px;
+  width: min(460px, calc(100vw - 44px));
+  padding: 18px 20px;
+  border-radius: 16px;
+  background: rgba(251, 247, 240, 0.96);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--total);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.35);
+  color: var(--ink);
+  font: 500 15px/1.55 var(--body);
+  opacity: 0;
+  transform: translateY(-10px);
+  pointer-events: none;
+  transition: opacity 0.25s, transform 0.25s;
+  backdrop-filter: blur(12px);
+}
+.speaker-notes.open { opacity: 1; transform: none; pointer-events: auto; }
+.speaker-notes b { display: block; margin-bottom: 6px; color: var(--total); font: 700 11px var(--mono); letter-spacing: 0.12em; text-transform: uppercase; }
+
+.overview {
+  position: fixed;
+  z-index: 1100;
+  inset: 0;
+  display: none;
+  place-items: center;
+  background: rgba(12, 9, 8, 0.86);
+  backdrop-filter: blur(12px);
+  padding: 40px;
+}
+.overview.open { display: grid; }
+.overview-panel {
+  width: min(1400px, 92vw);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 32px;
+  border-radius: 26px;
+  background: var(--cream);
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.55);
+}
+.overview-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.overview-head h2 { font-size: 34px; color: var(--ink); }
+.overview-head button {
+  border: 0;
+  border-radius: 999px;
+  background: var(--espresso);
+  color: var(--gold);
+  padding: 11px 20px;
+  font: 600 14px var(--body);
+  cursor: pointer;
+}
+.overview-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.overview-grid button {
+  text-align: left;
+  min-height: 120px;
+  padding: 18px 20px;
+  border-radius: 18px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  cursor: pointer;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.overview-grid button:hover { transform: translateY(-4px); border-color: var(--emerald); box-shadow: var(--shadow-card); }
+.overview-grid button.is-dark { background: var(--espresso); border-color: rgba(243, 184, 89, 0.35); color: var(--ivory); }
+.overview-grid b { display: block; color: var(--total); font: 700 12px var(--mono); }
+.overview-grid button.is-dark b { color: var(--gold); }
+.overview-grid span { display: block; margin-top: 12px; font: 600 18px/1.3 var(--display); }
+
+.edit-hotzone { position: fixed; z-index: 1002; left: 0; top: 0; width: 72px; height: 72px; }
+.edit-toggle {
+  position: fixed;
+  z-index: 1003;
+  left: 16px;
+  top: 16px;
+  opacity: 0;
+  pointer-events: none;
+  border: 1px solid rgba(243, 184, 89, 0.4);
+  border-radius: 999px;
+  background: var(--espresso);
+  color: var(--gold);
+  padding: 10px 16px;
+  font: 600 13px var(--body);
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.edit-toggle.show, .edit-toggle.active { opacity: 1; pointer-events: auto; }
+.reset-edits {
+  display: none;
+  position: fixed;
+  z-index: 1004;
+  left: 16px;
+  top: 62px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--espresso);
+  padding: 8px 14px;
+  font: 600 12px var(--body);
+  cursor: pointer;
+}
+body.editing .reset-edits { display: block; }
+body.editing::after {
+  content: "CHẾ ĐỘ CHỈNH SỬA · nhấn E để lưu & thoát";
+  position: fixed;
+  z-index: 1004;
+  right: 22px;
+  top: 22px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: var(--gold-grad);
+  color: var(--espresso);
+  font: 700 12px var(--mono);
+}
+
+/* ===========================================
+   PRINT & REDUCED MOTION
+   =========================================== */
+@media print {
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { width: 1920px; height: auto; overflow: visible; background: #fff; }
+  .deck-viewport { position: static; overflow: visible; background: #fff; }
+  .deck-stage { position: static; width: auto; height: auto; transform: none !important; background: none; box-shadow: none; }
+  .slide {
+    position: relative;
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    transform: none !important;
+    width: 1920px;
+    height: 1080px;
+    break-after: page;
+    page-break-after: always;
+    animation: none !important;
+  }
+  .slide:last-child { break-after: auto; page-break-after: auto; }
+  .slide .reveal, .slide .reveal-scale { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .build-slide .build-layer { opacity: 0.9 !important; }
+  .build-slide .build-line { stroke-dashoffset: 0 !important; opacity: 1 !important; }
+  .build-slide .build-feasible { opacity: 1 !important; transform: none !important; }
+  .result-seal { transform: rotate(3deg) !important; animation: none !important; }
+  .deck-controls, .edit-hotzone, .edit-toggle, .reset-edits, .speaker-notes, .overview, .ambient-canvas { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.2s !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+<div class="deck-viewport">
+<main class="deck-stage" id="deckStage" aria-label="Thuyết trình Toán 12 về quy hoạch tuyến tính">
+
+  <!-- Ambient floating golden dust canvas (runs lightly on dark slides only) -->
+  <canvas class="ambient-canvas" id="ambientCanvas" width="1920" height="1080" aria-hidden="true"></canvas>
+
+  <!-- SLIDE 1 — COVER -->
+  <section class="slide slide-dark s1 active visible" aria-label="Trang bìa">
+    <span class="corner-mark cm-tl"></span><span class="corner-mark cm-tr"></span>
+    <span class="corner-mark cm-bl"></span><span class="corner-mark cm-br"></span>
+    <div class="kicker reveal d1">Toán 12 · Chuyên đề 2 · Bài 3</div>
+    <div class="cover-grid">
+      <div>
+        <h1 class="reveal d2">Một ngày ở<br><span class="gold-word">tiệm bánh</span></h1>
+        <p class="lead reveal d3">Dùng quy hoạch tuyến tính để chọn kế hoạch sản xuất sinh lời cao nhất — khi thời gian và nguyên liệu có hạn.</p>
+        <div class="cover-meta reveal d4">
+          <button class="btn-gold" id="startTalk">Bắt đầu trình bày <span aria-hidden="true">→</span></button>
+          <div class="credit editable" contenteditable="false" data-editable="true">Người thuyết trình: Nhập tên bạn / nhóm</div>
+        </div>
+      </div>
+      <div class="cover-orb reveal-scale d3" aria-hidden="true">
+        <div class="aura"></div>
+        <div class="ring-outer"></div>
+        <div class="ring-dashed"></div>
+        <div class="medallion">
+          <svg class="croissant-svg" viewBox="0 0 240 190" fill="none">
+            <defs>
+              <linearGradient id="croissantGrad" x1="20" y1="40" x2="220" y2="170" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FFE09C"/>
+                <stop offset="50%" stop-color="#F2AC4A"/>
+                <stop offset="100%" stop-color="#C96A22"/>
+              </linearGradient>
+            </defs>
+            <!-- Steam curls -->
+            <path class="steam-1" d="M84 48C78 36 86 28 80 16" stroke="#FFE7B8" stroke-width="2.6" stroke-linecap="round"/>
+            <path class="steam-2" d="M120 40C114 28 124 20 118 8" stroke="#FFE7B8" stroke-width="2.6" stroke-linecap="round"/>
+            <path class="steam-3" d="M156 50C150 38 160 30 154 18" stroke="#FFE7B8" stroke-width="2.6" stroke-linecap="round"/>
+            <!-- Artisan croissant body -->
+            <path d="M24 134C24 98 52 72 86 64C102 60 112 66 112 80C112 94 106 112 96 130C78 158 52 170 36 164C26 160 24 148 24 134Z" fill="url(#croissantGrad)" opacity="0.92"/>
+            <path d="M216 134C216 98 188 72 154 64C138 60 128 66 128 80C128 94 134 112 144 130C162 158 188 170 204 164C214 160 216 148 216 134Z" fill="url(#croissantGrad)" opacity="0.92"/>
+            <path d="M82 62C96 52 144 52 158 62C168 70 168 106 156 128C144 148 96 148 84 128C72 106 72 70 82 62Z" fill="url(#croissantGrad)" stroke="#FFF4D8" stroke-width="2.2"/>
+            <!-- Layer ridges -->
+            <path d="M88 74C106 66 134 66 152 74M85 96C106 88 134 88 155 96M90 118C108 111 132 111 150 118" stroke="#8F4210" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
+            <path d="M62 82C68 106 62 132 48 156M178 82C172 106 178 132 192 156" stroke="#8F4210" stroke-width="2.2" stroke-linecap="round" opacity="0.58"/>
+            <path d="M98 60C114 55 128 55 142 60" stroke="#FFF9EB" stroke-width="2.5" stroke-linecap="round" opacity="0.85"/>
+          </svg>
+          <div class="orb-label">F(x, y) → MAX</div>
+        </div>
+      </div>
+    </div>
+    <div class="cover-tags">
+      <span>MÔ HÌNH HÓA · TỐI ƯU · RA QUYẾT ĐỊNH</span>
+      <span><strong>01</strong> / 12</span>
+    </div>
+  </section>
+
+  <!-- SLIDE 2 — HOOK POLL -->
+  <section class="slide s2" aria-label="Câu hỏi khởi động">
+    <div class="kicker reveal d1">Mở đầu · Dự đoán trước khi giải</div>
+    <h2 class="reveal d2">Nếu là chủ tiệm, bạn chọn kế hoạch nào?</h2>
+    <p class="hook-sub reveal d3">Chưa cần tính toán — chọn phương án bạn linh cảm sẽ mang lại lợi nhuận cao nhất hôm nay.</p>
+    <div class="poll reveal d4">
+      <button class="poll-choice" data-choice="bread" type="button">
+        <div class="poll-top">
+          <span class="poll-badge">A · Một món</span>
+          <span class="poll-check">✓</span>
+        </div>
+        <div>
+          <strong>100 bánh mì</strong>
+          <small>Tập trung một dây chuyền, dễ làm số lượng tối đa trong ngày.</small>
+        </div>
+      </button>
+      <button class="poll-choice" data-choice="mix" type="button">
+        <div class="poll-top">
+          <span class="poll-badge">B · Phối hợp</span>
+          <span class="poll-check">✓</span>
+        </div>
+        <div>
+          <strong>60 bánh mì<br>+ 40 bánh ngọt</strong>
+          <small>Chia đều công suất và tận dụng cả hai dòng sản phẩm.</small>
+        </div>
+      </button>
+      <button class="poll-choice" data-choice="sweet" type="button">
+        <div class="poll-top">
+          <span class="poll-badge">C · Lãi cao</span>
+          <span class="poll-check">✓</span>
+        </div>
+        <div>
+          <strong>40 bánh ngọt</strong>
+          <small>Ưu tiên món có lợi nhuận trên mỗi chiếc cao hơn hẳn.</small>
+        </div>
+      </button>
+    </div>
+    <div class="poll-feedback reveal d5" id="pollFeedback" aria-live="polite">Hãy bấm chọn một phương án để ghi nhận dự đoán của bạn trước khi giải toán.</div>
+    <div class="folio"><span><b>02</b> — 12</span><span class="folio-topic">Dự đoán trực giác</span></div>
+  </section>
+
+  <!-- SLIDE 3 — CONTEXT & DATA -->
+  <section class="slide s3" aria-label="Bối cảnh và dữ kiện">
+    <div class="kicker reveal d1">01 · Tình huống thực tế</div>
+    <h2 class="reveal d2">Một ngày sản xuất. Ba giới hạn.</h2>
+    <p class="data-intro reveal d3">Mỗi loại bánh tiêu tốn nguyên liệu khác nhau và mang lại mức lợi nhuận riêng trên từng chiếc bán ra.</p>
+    <div class="data-grid">
+      <div class="product-cards reveal d3">
+        <article class="prod-card bread">
+          <div>
+            <div class="icon-wrap">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+                <path d="M6 29C7 18 15 11 26 10C35 9 41 14 42 22L40 34C30 39 16 39 8 35L6 29Z" fill="#F6C596" stroke="#D94E3B" stroke-width="2.6"/>
+                <path d="M15 17L19 23M25 13L29 19M34 16L37 22" stroke="#D94E3B" stroke-width="2.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3>Bánh mì</h3>
+            <div class="prod-price">10.000đ <span>/ chiếc</span></div>
+          </div>
+          <div class="prod-stats">
+            <div>Nguyên liệu: <b>2 đơn vị / chiếc</b></div>
+            <div>Cùng bánh ngọt: <b>tối đa 100 chiếc</b></div>
+          </div>
+        </article>
+        <article class="prod-card sweet">
+          <div>
+            <div class="icon-wrap">
+              <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+                <path d="M10 25C12 16 17 12 24 12C31 12 36 16 38 25L35 37H13L10 25Z" fill="#FCE2A6" stroke="#C97B10" stroke-width="2.6" stroke-linejoin="round"/>
+                <path d="M14 29H34M17 19C19 22 22 23 24 23C26 23 29 22 31 19" stroke="#C97B10" stroke-width="2.4" stroke-linecap="round"/>
+                <circle cx="24" cy="9" r="3.5" fill="#D94E3B"/>
+              </svg>
+            </div>
+            <h3>Bánh ngọt</h3>
+            <div class="prod-price">15.000đ <span>/ chiếc</span></div>
+          </div>
+          <div class="prod-stats">
+            <div>Nguyên liệu: <b>3 đơn vị / chiếc</b></div>
+            <div>Giới hạn riêng: <b>tối đa 40 chiếc</b></div>
+          </div>
+        </article>
+      </div>
+      <aside class="constraint-vault reveal-scale d4">
+        <div>
+          <div class="vault-label">Kho nguyên liệu trong ngày</div>
+          <div class="vault-big">240</div>
+          <div class="vault-sub">đơn vị nguyên liệu tối đa mỗi ngày</div>
+        </div>
+        <div class="vault-list">
+          <div class="vault-item"><span>Tổng số bánh</span><code>≤ 100 chiếc</code></div>
+          <div class="vault-item"><span>Số bánh ngọt</span><code>≤ 40 chiếc</code></div>
+          <div class="vault-item"><span>Nguyên liệu</span><code>≤ 240 đơn vị</code></div>
+        </div>
+      </aside>
+    </div>
+    <div class="folio"><span><b>03</b> — 12</span><span class="folio-topic">Dữ kiện bài toán</span></div>
+  </section>
+
+  <!-- SLIDE 4 — MATH MODEL -->
+  <section class="slide s4" aria-label="Lập mô hình toán học">
+    <div class="kicker reveal d1">02 · Từ lời văn sang toán học</div>
+    <h2 class="reveal d2">Mỗi giới hạn thành một bất phương trình.</h2>
+    <div class="model-grid">
+      <div class="var-panel reveal d3">
+        <div class="eyebrow">Đặt ẩn số</div>
+        <div class="var-row">
+          <div class="var-chip x">x</div>
+          <div><strong>Số bánh mì</strong><span>Lợi nhuận 10.000đ · 2 đv nguyên liệu</span></div>
+        </div>
+        <div class="var-row">
+          <div class="var-chip y">y</div>
+          <div><strong>Số bánh ngọt</strong><span>Lợi nhuận 15.000đ · 3 đv nguyên liệu</span></div>
+        </div>
+        <div class="domain-pill">
+          Vì số chiếc bánh phải nguyên không âm:<br>
+          <strong>x, y ∈ ℤ≥₀</strong> (tức x, y ≥ 0 và nguyên)
+        </div>
+      </div>
+
+      <div class="reveal d4">
+        <div class="equation-sheet">
+          <div class="eq-row r-total"><i class="eq-dot"></i><span>Tổng sản lượng ≤ 100</span><strong class="ink-total">x + y ≤ 100</strong></div>
+          <div class="eq-row r-sweet"><i class="eq-dot"></i><span>Số bánh ngọt ≤ 40</span><strong class="ink-sweet">y ≤ 40</strong></div>
+          <div class="eq-row r-flour"><i class="eq-dot"></i><span>Nguyên liệu ≤ 240</span><strong class="ink-flour">2x + 3y ≤ 240</strong></div>
+          <div class="eq-row r-pos"><i class="eq-dot"></i><span>Không sản xuất âm</span><strong class="ink-emerald">x ≥ 0, y ≥ 0</strong></div>
+          <div class="objective-box">
+            <div>
+              <div class="ob-label">Hàm mục tiêu · Cực đại hóa</div>
+              <div class="ob-sub">Tổng lợi nhuận trong ngày (đồng)</div>
+            </div>
+            <strong>F = 10.000x + 15.000y</strong>
+          </div>
+        </div>
+        <p class="mapping-note">Màu của từng bất phương trình sẽ khớp 1–1 với đường thẳng giới hạn ở các đồ thị tiếp theo.</p>
+      </div>
+    </div>
+    <div class="folio"><span><b>04</b> — 12</span><span class="folio-topic">Lập mô hình tuyến tính</span></div>
+  </section>
+
+  <!-- SLIDE 5 — BUILD REGION STEP-BY-STEP -->
+  <section class="slide s5 build-slide" id="buildSlide" data-build="0" aria-label="Dựng miền nghiệm từng bước">
+    <div class="kicker reveal d1">03 · Dựng miền nghiệm · tương tác</div>
+    <h2 class="reveal d2">Loại dần vùng vi phạm để tìm miền khả thi.</h2>
+    <div class="build-layout">
+      <div class="plot-card reveal d3">
+        <svg class="plot" viewBox="0 0 660 440" role="img" aria-label="Đồ thị bất phương trình với miền nghiệm tứ giác OABC">
+          <defs>
+            <pattern id="hatchTotal" width="11" height="11" patternTransform="rotate(35)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="11" stroke="#D94E3B" stroke-width="2.6" opacity="0.34"/></pattern>
+            <pattern id="hatchSweet" width="11" height="11" patternTransform="rotate(-35)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="11" stroke="#C97B10" stroke-width="2.6" opacity="0.36"/></pattern>
+            <pattern id="hatchFlour" width="11" height="11" patternTransform="rotate(60)" patternUnits="userSpaceOnUse"><line x1="0" y1="0" x2="0" y2="11" stroke="#1D5FA7" stroke-width="2.6" opacity="0.3"/></pattern>
+          </defs>
+          <rect width="660" height="440" fill="#fffdf9"/>
+          <g class="grid">
+            <path d="M76 364H616M76 328H616M76 292H616M76 256H616M76 220H616M76 184H616M76 148H616M76 112H616M76 76H616"/>
+            <path d="M76 76V364M166 76V364M256 76V364M346 76V364M436 76V364M526 76V364M616 76V364"/>
+          </g>
+          <path class="build-layer build-total" fill="url(#hatchTotal)" d="M166 76H616V364H526Z"/>
+          <path class="build-layer build-sweet" fill="url(#hatchSweet)" d="M76 76H616V220H76Z"/>
+          <path class="build-layer build-flour" fill="url(#hatchFlour)" d="M76 76H616V364Z"/>
+          <path class="feasible-fill build-feasible" d="M76 364L526 364L346 220L76 220Z"/>
+          <path class="total-line build-line bl-total" d="M526 364L166 76"/>
+          <path class="sweet-line build-line bl-sweet" d="M76 220H616"/>
+          <path class="flour-line build-line bl-flour" d="M616 364L76 76"/>
+          <path class="axis" d="M76 364H628M76 364V60"/>
+          <path class="axis" d="M628 364l-9-5m9 5l-9 5M76 60l-5 9m5-9l5 9"/>
+          <g>
+            <circle class="vtx" cx="76" cy="364" r="6.5"/>
+            <circle class="vtx" cx="526" cy="364" r="6.5"/>
+            <circle class="vtx-best" cx="346" cy="220" r="8"/>
+            <circle class="vtx" cx="76" cy="220" r="6.5"/>
+          </g>
+          <g class="vertex-label">
+            <text x="88" y="354">O (0, 0)</text>
+            <text x="488" y="388">A (100, 0)</text>
+            <text x="356" y="209" fill="#09524C">B (60, 40)</text>
+            <text x="88" y="210">C (0, 40)</text>
+          </g>
+          <g>
+            <text x="71" y="388">0</text><text x="157" y="388">20</text><text x="247" y="388">40</text>
+            <text x="337" y="388">60</text><text x="427" y="388">80</text><text x="513" y="388">100</text><text x="603" y="388">120</text>
+            <text x="56" y="369">0</text><text x="48" y="297">20</text><text x="48" y="225">40</text><text x="48" y="153">60</text><text x="48" y="81">80</text>
+            <text x="636" y="369" font-weight="700">x</text><text x="69" y="51" font-weight="700">y</text>
+          </g>
+          <g class="plot-label">
+            <text x="220" y="114" fill="#D94E3B" transform="rotate(38.6 220 114)">x + y = 100</text>
+            <text x="190" y="212" fill="#C97B10">y = 40</text>
+            <text x="454" y="266" fill="#1D5FA7" transform="rotate(28 454 266)">2x + 3y = 240</text>
+          </g>
+        </svg>
+      </div>
+      <div class="build-side reveal d4">
+        <div>
+          <div class="step-pills" role="group" aria-label="Chọn bước dựng đồ thị">
+            <button type="button" class="step-pill on" data-step="0">0</button>
+            <button type="button" class="step-pill" data-step="1">1</button>
+            <button type="button" class="step-pill" data-step="2">2</button>
+            <button type="button" class="step-pill" data-step="3">3</button>
+            <button type="button" class="step-pill" data-step="4">4</button>
+          </div>
+          <h3 id="buildTitle">Ta có thể sản xuất ở đâu?</h3>
+          <p id="buildText">Nhấn nút hoặc phím → để lần lượt vẽ và gạch bỏ các vùng vi phạm từng giới hạn. Phần tứ giác xanh còn lại chính là miền nghiệm.</p>
+          <div class="build-legend">
+            <span><i class="line-key total"></i> Tổng số bánh: x + y ≤ 100</span>
+            <span><i class="line-key sweet"></i> Bánh ngọt: y ≤ 40</span>
+            <span><i class="line-key flour"></i> Nguyên liệu: 2x + 3y ≤ 240</span>
+            <span><i class="line-key region"></i> Miền nghiệm khả thi (OABC)</span>
+          </div>
+        </div>
+        <div class="build-controls">
+          <button class="btn-emerald" id="buildNext" type="button">Bắt đầu dựng →</button>
+          <small>Phím → / bấm số bước</small>
+        </div>
+      </div>
+    </div>
+    <div class="folio"><span><b>05</b> — 12</span><span class="folio-topic">Hình học miền nghiệm</span></div>
+  </section>
+
+  <!-- SLIDE 6 — ISO-PROFIT & INTERACTIVE PROBE -->
+  <section class="slide s6" aria-label="Đường đồng mức lợi nhuận và thử điểm">
+    <div class="kicker reveal d1">04 · Đường đồng mức lợi nhuận · tương tác</div>
+    <h2 class="reveal d2">Đẩy đường lợi nhuận ra xa nhất có thể.</h2>
+    <div class="explore-grid">
+      <div class="reveal d3">
+        <div class="plot-card plot-wrap">
+          <svg class="plot" id="objectivePlot" viewBox="0 0 660 440" role="img" aria-label="Đồ thị tương tác kéo đường lợi nhuận và bấm thử điểm">
+            <rect width="660" height="440" fill="#fffdf9"/>
+            <g class="grid">
+              <path d="M76 364H616M76 328H616M76 292H616M76 256H616M76 220H616M76 184H616M76 148H616M76 112H616M76 76H616"/>
+              <path d="M76 76V364M166 76V364M256 76V364M346 76V364M436 76V364M526 76V364M616 76V364"/>
+            </g>
+            <path class="feasible-fill" d="M76 364L526 364L346 220L76 220Z"/>
+            <path class="total-line" d="M526 364L166 76"/>
+            <path class="sweet-line" d="M76 220H616"/>
+            <path class="flour-line" d="M616 364L76 76"/>
+            <path class="axis" d="M76 364H628M76 364V60"/>
+            <path class="axis" d="M628 364l-9-5m9 5l-9 5M76 60l-5 9m5-9l5 9"/>
+            <line class="objective-line" id="objectiveLine" x1="76" y1="364" x2="76" y2="364"/>
+            <circle class="beacon-ring" id="beaconRing" cx="346" cy="220" r="14"/>
+            <circle class="objective-hit" id="objectiveHit" cx="346" cy="220" r="11"/>
+            <circle class="probe-dot" id="probeDot" cx="76" cy="364" r="7.5"/>
+            <g class="vertex-label">
+              <text x="88" y="354">O</text>
+              <text x="488" y="388">A (100, 0)</text>
+              <text x="356" y="207" fill="#09524C">B (60, 40)</text>
+              <text x="88" y="210">C (0, 40)</text>
+            </g>
+            <g>
+              <text x="71" y="388">0</text><text x="157" y="388">20</text><text x="247" y="388">40</text>
+              <text x="337" y="388">60</text><text x="427" y="388">80</text><text x="513" y="388">100</text><text x="603" y="388">120</text>
+              <text x="56" y="369">0</text><text x="48" y="297">20</text><text x="48" y="225">40</text><text x="48" y="153">60</text><text x="48" y="81">80</text>
+              <text x="636" y="369" font-weight="700">x</text><text x="69" y="51" font-weight="700">y</text>
+            </g>
+          </svg>
+        </div>
+        <div class="probe-box" id="probeBox"><span>Bấm hoặc kéo trên đồ thị để thử bất kỳ điểm <b>(x, y)</b> nào.</span></div>
+      </div>
+
+      <div class="explore-controls reveal d4">
+        <label for="profitSlider">Lợi nhuận mục tiêu F</label>
+        <div class="profit-readout" id="profitOut">600.000đ</div>
+        <input class="styled-range" id="profitSlider" type="range" min="0" max="1400" step="10" value="600">
+        <div class="preset-row">
+          <button type="button" class="chip-btn" data-f="600">600.000đ</button>
+          <button type="button" class="chip-btn" data-f="950">950.000đ</button>
+          <button type="button" class="chip-btn gold" data-f="1200">★ Tối đa 1,2tr</button>
+          <button type="button" class="chip-btn" data-f="1350">Vượt 1,35tr</button>
+        </div>
+        <div class="explore-status" id="objectiveStatus">Đường đỏ đang cắt qua miền nghiệm. Kéo tăng F để tìm điểm chạm cuối cùng.</div>
+        <div class="math-insight">
+          <b>Phát hiện thú vị:</b> đường mục tiêu 10.000x + 15.000y = F có hệ số góc <b>−2/3</b>, trùng đúng độ dốc với đường nguyên liệu 2x + 3y = 240. Tại <b>F = 1.200.000đ</b>, hai đường trùng khít và chỉ chạm miền nghiệm tại duy nhất đỉnh <b>B(60, 40)</b>.
+        </div>
+      </div>
+    </div>
+    <div class="folio"><span><b>06</b> — 12</span><span class="folio-topic">Tịnh tiến đường mục tiêu</span></div>
+  </section>
+
+  <!-- SLIDE 7 — VERTEX TABLE -->
+  <section class="slide s7" aria-label="So sánh bốn đỉnh">
+    <div class="kicker reveal d1">05 · So sánh tại các đỉnh</div>
+    <h2 class="reveal d2">Thử giá trị F tại cả 4 phương án biên.</h2>
+    <div class="table-shell reveal d3">
+      <table class="vertex-table">
+        <thead>
+          <tr>
+            <th>Đỉnh (x, y)</th>
+            <th>Phép tính lợi nhuận</th>
+            <th class="right">Lợi nhuận</th>
+            <th>Tổng bánh (/100)</th>
+            <th>Bánh ngọt (/40)</th>
+            <th class="right">Nguyên liệu dư</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>O (0, 0)</strong></td>
+            <td style="font-family:var(--mono);font-size:17px">10.000×0 + 15.000×0</td>
+            <td class="right" style="font-family:var(--mono)">0đ</td>
+            <td>0 / 100<div class="mini-meter"><i class="meter-total" style="width:0%"></i></div></td>
+            <td>0 / 40<div class="mini-meter"><i class="meter-sweet" style="width:0%"></i></div></td>
+            <td class="right" style="font-family:var(--mono)">240 đv</td>
+          </tr>
+          <tr>
+            <td><strong>A (100, 0)</strong></td>
+            <td style="font-family:var(--mono);font-size:17px">10.000×100 + 15.000×0</td>
+            <td class="right" style="font-family:var(--mono)">1.000.000đ</td>
+            <td>100 / 100<div class="mini-meter"><i class="meter-total" style="width:100%"></i></div></td>
+            <td>0 / 40<div class="mini-meter"><i class="meter-sweet" style="width:0%"></i></div></td>
+            <td class="right" style="font-family:var(--mono)">40 đv</td>
+          </tr>
+          <tr class="optimal">
+            <td><strong>B (60, 40)</strong><span class="opt-tag">Tối ưu</span></td>
+            <td style="font-family:var(--mono);font-size:17px">10.000×60 + 15.000×40</td>
+            <td class="right" style="font-family:var(--mono);font-size:23px">1.200.000đ</td>
+            <td>100 / 100<div class="mini-meter"><i class="meter-full" style="width:100%"></i></div></td>
+            <td>40 / 40<div class="mini-meter"><i class="meter-full" style="width:100%"></i></div></td>
+            <td class="right" style="font-family:var(--mono)">0 đv</td>
+          </tr>
+          <tr>
+            <td><strong>C (0, 40)</strong></td>
+            <td style="font-family:var(--mono);font-size:17px">10.000×0 + 15.000×40</td>
+            <td class="right" style="font-family:var(--mono)">600.000đ</td>
+            <td>40 / 100<div class="mini-meter"><i class="meter-total" style="width:40%"></i></div></td>
+            <td>40 / 40<div class="mini-meter"><i class="meter-sweet" style="width:100%"></i></div></td>
+            <td class="right" style="font-family:var(--mono)">120 đv</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="vertex-summary reveal d4">
+      <div class="sum-left">
+        <div>
+          <div class="sum-kicker">Giá trị lớn nhất · tại đỉnh B(60, 40)</div>
+          <strong id="resultCounter" data-number="1200000">1.200.000đ</strong>
+        </div>
+      </div>
+      <div class="sum-badges">
+        <span class="sum-badge">100/100 tổng bánh</span>
+        <span class="sum-badge">40/40 bánh ngọt</span>
+        <span class="sum-badge">240/240 nguyên liệu</span>
+      </div>
+    </div>
+    <div class="folio"><span><b>07</b> — 12</span><span class="folio-topic">Đối chiếu cả bốn đỉnh</span></div>
+  </section>
+
+  <!-- SLIDE 8 — SENSITIVITY SIMULATOR + LIVE POLYGON -->
+  <section class="slide s8" aria-label="Phân tích độ nhạy tương tác">
+    <div class="kicker reveal d1">06 · Phân tích độ nhạy · mô phỏng trực tiếp</div>
+    <h2 class="reveal d2">Đổi giá hoặc nguyên liệu — đỉnh tối ưu nhảy theo.</h2>
+    <div class="sim-layout">
+      <div class="sim-controls reveal d3">
+        <label for="breadProfit">Lãi bánh mì (nghìn đồng)</label>
+        <input type="number" id="breadProfit" min="0" max="100" value="10">
+        <label for="sweetProfit">Lãi bánh ngọt (nghìn đồng)</label>
+        <input type="number" id="sweetProfit" min="0" max="100" value="15">
+        <label for="flourLimit">Nguyên liệu tối đa (đơn vị)</label>
+        <input type="number" id="flourLimit" min="80" max="360" step="10" value="240">
+        <div class="sim-presets">
+          <button type="button" class="sim-preset-btn" data-bp="10" data-sp="15" data-r="240">Mặc định</button>
+          <button type="button" class="sim-preset-btn" data-bp="16" data-sp="15" data-r="240">Bánh mì 16k</button>
+          <button type="button" class="sim-preset-btn" data-bp="10" data-sp="15" data-r="180">Thiếu bột 180</button>
+          <button type="button" class="sim-preset-btn" data-bp="10" data-sp="15" data-r="300">Dư bột 300</button>
+        </div>
+        <div class="sim-result" id="simResult" aria-live="polite"></div>
+      </div>
+
+      <div class="sim-plot-card reveal d4">
+        <div class="sim-plot-title">Miền nghiệm biến đổi theo R</div>
+        <svg class="plot" id="simPlot" viewBox="0 0 400 305" role="img" aria-label="Đồ thị miền nghiệm thay đổi trực tiếp">
+          <rect width="400" height="305" fill="#fffdf9"/>
+          <g class="grid">
+            <path d="M44 268H374M44 218H374M44 168H374M44 118H374M44 68H374M44 28H374"/>
+            <path d="M44 28V268M99 28V268M154 28V268M209 28V268M264 28V268M319 28V268M374 28V268"/>
+          </g>
+          <polygon id="simPoly" points="44,268" fill="rgba(15,118,110,0.2)" stroke="#0f766e" stroke-width="3" stroke-linejoin="round"/>
+          <line id="simFlourLine" x1="44" y1="268" x2="44" y2="268" stroke="#1d5fa7" stroke-width="2.6" stroke-dasharray="5 5"/>
+          <g id="simDots"></g>
+          <path class="axis" d="M44 268H382M44 268V20"/>
+          <g font-size="11">
+            <text x="38" y="286">0</text><text x="145" y="286">40</text><text x="255" y="286">80</text><text x="357" y="286">120</text>
+            <text x="24" y="272">0</text><text x="19" y="172">40</text><text x="19" y="72">80</text>
+          </g>
+        </svg>
+        <div class="sim-plot-legend">
+          <span><i class="sim-line-key"></i>2x + 3y = R</span>
+          <span><i class="sim-dot-key"></i>Đỉnh tối ưu</span>
+        </div>
+      </div>
+
+      <div class="sim-right-col reveal d5">
+        <table class="sim-table">
+          <thead><tr><th>Đỉnh (x, y)</th><th>Bánh mì</th><th>Bánh ngọt</th><th>Bột dư</th><th>Tổng lãi</th></tr></thead>
+          <tbody id="simRows"></tbody>
+        </table>
+        <p class="sim-caption">Đơn vị tiền: nghìn đồng. Khi nghiệm rơi vào đỉnh phân số, nhớ kiểm tra thêm các điểm nguyên lân cận trước khi sản xuất.</p>
+      </div>
+    </div>
+    <div class="folio"><span><b>08</b> — 12</span><span class="folio-topic">Nếu dữ kiện thay đổi?</span></div>
+  </section>
+
+  <!-- SLIDE 9 — ASSUMPTIONS (DARK BEAT) -->
+  <section class="slide slide-dark s9" aria-label="Giả định và giới hạn mô hình">
+    <span class="corner-mark cm-tl"></span><span class="corner-mark cm-tr"></span>
+    <span class="corner-mark cm-bl"></span><span class="corner-mark cm-br"></span>
+    <div class="kicker reveal d1">07 · Tư duy phản biện</div>
+    <h2 class="reveal d2">Mô hình tốt cũng cần nhìn rõ giới hạn của nó.</h2>
+    <div class="assumption-list">
+      <article class="assumption reveal d3">
+        <div>
+          <div class="assumption-top">
+            <span class="idx">01 / ĐẦU VÀO</span>
+            <div class="a-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F3B859" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+          </div>
+          <h3>Giá lãi cố định</h3>
+          <p>Giả sử mỗi chiếc bán ra đều lãi đúng 10k / 15k, chưa xét giảm giá combo hay biến động giá nguyên liệu.</p>
+        </div>
+      </article>
+      <article class="assumption reveal d4">
+        <div>
+          <div class="assumption-top">
+            <span class="idx">02 / VẬN HÀNH</span>
+            <div class="a-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F3B859" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+          </div>
+          <h3>Chưa tính chi phí ẩn</h3>
+          <p>Tiền mặt bằng, điện lò nướng, nhân công và bánh hỏng / tồn cuối ngày chưa được đưa vào hàm F.</p>
+        </div>
+      </article>
+      <article class="assumption reveal d5">
+        <div>
+          <div class="assumption-top">
+            <span class="idx">03 / THỊ TRƯỜNG</span>
+            <div class="a-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F3B859" stroke-width="2" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg></div>
+          </div>
+          <h3>Nhu cầu thực tế</h3>
+          <p>Số bánh làm ra chưa chắc bán hết 100%; thị hiếu khách hàng luôn thay đổi theo từng ngày trong tuần.</p>
+        </div>
+      </article>
+    </div>
+    <p class="closing-thought reveal d5">Quy hoạch tuyến tính cho đáp án tối ưu <b>theo dữ kiện đầu vào</b> — dữ kiện càng sát thực tế, quyết định càng chính xác.</p>
+    <div class="folio"><span><b>09</b> — 12</span><span class="folio-topic">Phản biện mô hình</span></div>
+  </section>
+
+  <!-- SLIDE 10 — MINI QUIZ -->
+  <section class="slide s10" aria-label="Câu hỏi kiểm tra nhanh">
+    <div class="kicker reveal d1">08 · Mini Quiz · thử sức</div>
+    <h2 class="reveal d2">Thử kiểm tra một phương án mới.</h2>
+    <div class="quiz-grid">
+      <div class="reveal d3">
+        <p class="quiz-question">Nếu tiệm làm <mark>x = 50</mark> bánh mì và <mark>y = 30</mark> bánh ngọt, phương án này có hợp lệ không?</p>
+        <div class="quiz-options">
+          <button type="button" data-answer="yes">✓ Hợp lệ</button>
+          <button type="button" data-answer="no">✕ Không hợp lệ</button>
+        </div>
+        <div class="quiz-response" id="quizResponse">
+          Chọn một đáp án để kiểm chứng trực tiếp bằng 3 điều kiện và xem điểm (50, 30) trên đồ thị.
+          <div class="quiz-checks">
+            <div class="q-check" id="qc1">x + y ≤ 100 ?</div>
+            <div class="q-check" id="qc2">y ≤ 40 ?</div>
+            <div class="q-check" id="qc3">2x + 3y ≤ 240 ?</div>
+          </div>
+        </div>
+      </div>
+      <div class="plot-card quiz-plot-wrap reveal d4">
+        <svg class="plot" viewBox="0 0 460 350" role="img" aria-label="Điểm (50,30) trên miền nghiệm">
+          <rect width="460" height="350" fill="#fffdf9"/>
+          <g class="grid">
+            <path d="M52 296H424M52 238H424M52 180H424M52 122H424M52 64H424"/>
+            <path d="M52 64V296M114 64V296M176 64V296M238 64V296M300 64V296M362 64V296M424 64V296"/>
+          </g>
+          <path class="feasible-fill" d="M52 296L362 296L238 180L52 180Z"/>
+          <path class="total-line" d="M362 296L114 64"/>
+          <path class="sweet-line" d="M52 180H424"/>
+          <path class="flour-line" d="M424 296L52 64"/>
+          <path class="axis" d="M52 296H434M52 296V48"/>
+          <g id="quizPointGroup" style="opacity:0;transition:opacity .45s ease,transform .55s var(--ease-spring);transform-origin:207px 209px;transform:scale(0.3)">
+            <circle cx="207" cy="209" r="18" fill="rgba(243,184,89,0.32)"/>
+            <circle cx="207" cy="209" r="8.5" fill="#15100e" stroke="#f3b859" stroke-width="3.5"/>
+            <text x="150" y="242" font-family="Be Vietnam Pro,sans-serif" font-weight="700" font-size="14" fill="#15100e">M (50, 30)</text>
+          </g>
+          <g class="vertex-label" font-size="12">
+            <text x="246" y="172" fill="#09524C">B(60,40)</text>
+            <text x="334" y="318">A(100,0)</text>
+          </g>
+          <g font-size="11">
+            <text x="46" y="318">0</text><text x="169" y="318">40</text><text x="292" y="318">80</text>
+            <text x="30" y="300">0</text><text x="26" y="184">40</text><text x="26" y="68">80</text>
+          </g>
+        </svg>
+        <div class="confetti-layer" id="confettiLayer"></div>
+      </div>
+    </div>
+    <div class="folio"><span><b>10</b> — 12</span><span class="folio-topic">Kiểm tra nhanh</span></div>
+  </section>
+
+  <!-- SLIDE 11 — CONCLUSION (DARK FINALE) -->
+  <section class="slide slide-dark s11" aria-label="Kết luận">
+    <span class="corner-mark cm-tl"></span><span class="corner-mark cm-tr"></span>
+    <span class="corner-mark cm-bl"></span><span class="corner-mark cm-br"></span>
+    <div class="kicker reveal d1">Kết luận · Phương án tối ưu</div>
+    <div class="conclusion-grid">
+      <div>
+        <h2 class="reveal d2">Sản xuất vừa đủ.<br>Tối ưu lợi nhuận.</h2>
+        <p class="takeaway-copy reveal d3">Tiệm bánh nên sản xuất đúng <b>60 bánh mì</b> và <b>40 bánh ngọt</b> mỗi ngày để thu về lợi nhuận lớn nhất <b>1.200.000 đồng</b>.</p>
+        <div class="kpi-strip reveal d4">
+          <div class="kpi-card"><strong>100/100</strong><span>Tổng số bánh tối đa</span></div>
+          <div class="kpi-card"><strong>40/40</strong><span>Bánh ngọt đạt trần</span></div>
+          <div class="kpi-card"><strong>240/240</strong><span>Nguyên liệu dùng hết</span></div>
+        </div>
+      </div>
+      <div class="result-seal">
+        <span>phương án tối ưu</span>
+        <strong>60 + 40</strong>
+        <small>1.200.000đ</small>
+      </div>
+    </div>
+    <p class="quote reveal d5">“Toán học giúp ta chọn cách sử dụng nguồn lực hợp lý nhất để đạt mục tiêu cao nhất.”</p>
+    <div class="folio"><span><b>11</b> — 12</span><span class="folio-topic">Tổng kết bài toán</span></div>
+  </section>
+
+  <!-- SLIDE 12 — Q&A -->
+  <section class="slide slide-dark s12" aria-label="Hỏi đáp">
+    <span class="corner-mark cm-tl"></span><span class="corner-mark cm-tr"></span>
+    <span class="corner-mark cm-bl"></span><span class="corner-mark cm-br"></span>
+    <div class="qa-ring-wrap" aria-hidden="true">
+      <div class="qa-ring"></div>
+      <div class="qa-ring-2"></div>
+    </div>
+    <div class="kicker reveal d1">Cảm ơn đã lắng nghe</div>
+    <h2 class="reveal d2">Câu hỏi?</h2>
+    <p class="qa-sub reveal d3">Nếu lợi nhuận, nguyên liệu hoặc nhu cầu thị trường thay đổi — bạn muốn thử điều chỉnh dữ kiện nào trước?</p>
+    <div class="qa-mark reveal d4"></div>
+    <div class="thanks reveal d5">Quy hoạch tuyến tính · Toán 12 · Chuyên đề 2</div>
+    <div class="folio"><span><b>12</b> — 12</span><span class="folio-topic">Q&amp;A</span></div>
+  </section>
+
+</main>
+</div>
+
+<!-- PRESENTER CONTROLS -->
+<nav class="deck-controls" aria-label="Thanh điều khiển trình chiếu">
+  <button id="prev" type="button" aria-label="Slide trước">←</button>
+  <span id="count">01 / 12</span>
+  <div class="progress"><i id="bar"></i></div>
+  <button id="timerToggle" type="button" class="timer" title="Bắt đầu / tạm dừng đồng hồ">00:00</button>
+  <button id="notesToggle" type="button" title="Lời dẫn (N)">N</button>
+  <button id="overviewToggle" type="button" title="Tổng quan slide (G)">G</button>
+  <button id="fullscreenToggle" type="button" title="Toàn màn hình (F)">⛶</button>
+  <button id="next" type="button" aria-label="Slide tiếp">→</button>
+</nav>
+<aside class="speaker-notes" id="speakerNotes"><b>Lời dẫn · nhấn N để ẩn</b><span id="noteText"></span></aside>
+<div class="overview" id="overview" role="dialog" aria-modal="true" aria-label="Tổng quan các slide">
+  <div class="overview-panel">
+    <div class="overview-head"><h2>Mục lục slide (12)</h2><button id="closeOverview" type="button">Đóng · Esc</button></div>
+    <div class="overview-grid" id="overviewGrid"></div>
+  </div>
+</div>
+<div class="edit-hotzone" aria-hidden="true"></div>
+<button class="edit-toggle" id="editToggle" type="button">✎ Chỉnh chữ · E</button>
+<button class="reset-edits" id="resetEdits" type="button">Khôi phục chữ gốc</button>
+
+<script>
+const noteText = [
+  'Mở bằng câu hỏi: nếu chỉ có một ngày và lượng nguyên liệu nhất định, tiệm bánh nên làm món nào nhiều hơn? Hôm nay ta dùng toán để tìm câu trả lời tối ưu.',
+  'Cho lớp bỏ phiếu nhanh. Chưa chốt đúng sai; giữ dự đoán này để đối chiếu sau khi lập mô hình và giải đồ thị.',
+  'Nêu rõ từng thông số: bánh mì lãi 10k tốn 2 đv, bánh ngọt lãi 15k tốn 3 đv. Ba giới hạn: tổng ≤ 100, bánh ngọt ≤ 40, nguyên liệu ≤ 240.',
+  'Đặt x, y là số nguyên không âm. Nhấn mạnh quy ước màu nhất quán từ lời văn → bất phương trình → đường thẳng trên đồ thị.',
+  'Dựng miền nghiệm từng bước bằng phím → hoặc bấm số 0–4. Phần tô xanh ngọc cuối cùng chính là tập phương án khả thi OABC.',
+  'Kéo thanh trượt hoặc bấm preset. Ở F = 1.200.000đ, đường mục tiêu trùng hệ số góc đường nguyên liệu và chỉ chạm duy nhất đỉnh B(60, 40). Bấm/kéo trên đồ thị để thử điểm bất kỳ.',
+  'So sánh đủ cả 4 đỉnh với thanh mức sử dụng. Chỉ riêng B(60,40) chạm trần cả 3 giới hạn (100/100, 40/40, 240/240) và đạt 1,2 triệu.',
+  'Bấm preset "Bánh mì 16k" để thấy đỉnh tối ưu nhảy sang A(100,0). Bấm "Thiếu bột 180" để thấy cả đoạn thẳng tối ưu. Bấm "Dư bột 300" để thấy dư nguyên liệu vẫn không vượt trần 1,2 triệu.',
+  'Nêu tư duy phản biện: mô hình bỏ qua chi phí ẩn, hàng tồn và nhu cầu thị trường biến động.',
+  'Để lớp chọn trước. Khi chọn Đúng, đồ thị bật sáng điểm M(50,30) nằm gọn trong miền nghiệm với lãi 950.000đ.',
+  'Chốt 60 bánh mì + 40 bánh ngọt = 1.200.000đ mỗi ngày.',
+  'Mời lớp đặt câu hỏi hoặc chọn 1 dữ kiện thực tế muốn thử trên mô phỏng.'
+];
+
+const slideTitles = [
+  'Một ngày ở tiệm bánh',
+  'Bạn sẽ chọn kế hoạch nào?',
+  'Một ngày sản xuất. Ba giới hạn.',
+  'Mỗi giới hạn thành một BPT',
+  'Dựng miền nghiệm từng bước',
+  'Đẩy đường lợi nhuận ra xa',
+  'So sánh tại cả 4 đỉnh',
+  'Phân tích độ nhạy trực tiếp',
+  'Giới hạn của mô hình',
+  'Mini quiz · điểm (50, 30)',
+  'Sản xuất vừa đủ. Tối ưu lãi.',
+  'Câu hỏi?'
+];
+const darkSlideIndexes = new Set([0, 8, 10, 11]);
+
+const editables = [...document.querySelectorAll('[data-editable="true"]')];
+const originals = editables.map(el => el.innerHTML);
+const editKey = 'bakeryDeckV5Edits';
+try {
+  const saved = JSON.parse(localStorage.getItem(editKey) || 'null');
+  if (Array.isArray(saved)) editables.forEach((el, i) => { if (typeof saved[i] === 'string') el.innerHTML = saved[i]; });
+} catch {}
+
+class SlidePresentation {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.stage = document.getElementById('deckStage');
+    this.index = 0;
+    this.build = 0;
+    this.timer = 0;
+    this.timerOn = false;
+    this.autoHide = null;
+    this.scale();
+    addEventListener('resize', () => this.scale());
+    this.makeOverview();
+    this.events();
+    const m = location.hash.match(/^#slide-(\d+)$/);
+    const initial = m ? Math.max(0, Math.min(this.slides.length - 1, Number(m[1]) - 1)) : 0;
+    this.show(initial, true);
+    this.hideLater();
+  }
+  scale() {
+    const f = Math.min(innerWidth / 1920, innerHeight / 1080);
+    this.stage.style.transform = `translate(${(innerWidth - 1920 * f) / 2}px, ${(innerHeight - 1080 * f) / 2}px) scale(${f})`;
+  }
+  show(i, direct = false) {
+    const nextIdx = Math.max(0, Math.min(i, this.slides.length - 1));
+    const goingBack = nextIdx < this.index;
+    this.index = nextIdx;
+    this.slides.forEach((s, n) => {
+      const isCurrent = n === this.index;
+      s.classList.toggle('from-prev', !isCurrent && (goingBack ? n > this.index : n < this.index));
+      s.classList.toggle('active', isCurrent);
+      s.classList.toggle('visible', isCurrent);
+    });
+    document.getElementById('count').textContent = `${String(this.index + 1).padStart(2, '0')} / ${String(this.slides.length).padStart(2, '0')}`;
+    document.getElementById('bar').style.width = `${((this.index + 1) / this.slides.length) * 100}%`;
+    document.getElementById('noteText').textContent = noteText[this.index];
+    history.replaceState(null, '', `#slide-${this.index + 1}`);
+    if (this.index === 4) { this.build = direct ? 4 : 0; this.renderBuild(); }
+    if (this.index === 5) updateObjective();
+    if (this.index === 6) animateResult();
+    if (this.index === 7) updateSimulator();
+    setAmbientActive(darkSlideIndexes.has(this.index));
+    this.showControls();
+  }
+  next() {
+    if (this.index === 4 && this.build < 4) { this.build++; this.renderBuild(); return; }
+    this.show(this.index + 1);
+  }
+  prev() {
+    if (this.index === 4 && this.build > 0) { this.build--; this.renderBuild(); return; }
+    this.show(this.index - 1);
+  }
+  renderBuild() {
+    const s = document.getElementById('buildSlide');
+    s.dataset.build = String(this.build);
+    const titles = [
+      'Ta có thể sản xuất ở đâu?',
+      '1 · Giới hạn tổng sản lượng',
+      '2 · Giới hạn số bánh ngọt',
+      '3 · Giới hạn nguyên liệu',
+      '4 · Phần giao là miền nghiệm!'
+    ];
+    const texts = [
+      'Nhấn nút hoặc phím → để lần lượt vẽ và gạch bỏ các vùng vi phạm từng giới hạn. Phần tứ giác xanh còn lại chính là miền nghiệm.',
+      'Đường đỏ x + y = 100 chia đôi mặt phẳng. Ta gạch bỏ vùng phía trên bên phải vì vượt quá 100 chiếc bánh.',
+      'Đường vàng y = 40 loại toàn bộ vùng có số bánh ngọt lớn hơn 40 chiếc mỗi ngày.',
+      'Đường xanh cobalt 2x + 3y = 240 loại vùng vượt quá 240 đơn vị nguyên liệu trong kho.',
+      'Phần tô xanh ngọc thỏa mãn đồng thời cả ba giới hạn cùng x, y ≥ 0. Bốn đỉnh cần thử là O(0,0), A(100,0), B(60,40) và C(0,40).'
+    ];
+    document.getElementById('buildTitle').textContent = titles[this.build];
+    document.getElementById('buildText').textContent = texts[this.build];
+    document.getElementById('buildNext').textContent = this.build === 0 ? 'Bắt đầu dựng →' : this.build < 4 ? 'Bước tiếp theo →' : 'Đường lợi nhuận →';
+    document.querySelectorAll('.step-pill').forEach(p => p.classList.toggle('on', Number(p.dataset.step) === this.build));
+  }
+  makeOverview() {
+    const grid = document.getElementById('overviewGrid');
+    slideTitles.forEach((t, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      if (darkSlideIndexes.has(i)) b.className = 'is-dark';
+      b.innerHTML = `<b>${String(i + 1).padStart(2, '0')}</b><span>${t}</span>`;
+      b.addEventListener('click', () => {
+        this.show(i, true);
+        document.getElementById('overview').classList.remove('open');
+      });
+      grid.appendChild(b);
+    });
+  }
+  showControls() { document.body.classList.remove('controls-hidden'); this.hideLater(); }
+  hideLater() {
+    clearTimeout(this.autoHide);
+    this.autoHide = setTimeout(() => {
+      if (!document.getElementById('overview').classList.contains('open')) {
+        document.body.classList.add('controls-hidden');
+      }
+    }, 3400);
+  }
+  toggleTimer() {
+    this.timerOn = !this.timerOn;
+    if (this.timerOn) this.tickTimer();
+    else clearTimeout(this.timerTick);
+  }
+  tickTimer() {
+    if (!this.timerOn) return;
+    this.timer++;
+    const mm = String(Math.floor(this.timer / 60)).padStart(2, '0');
+    const ss = String(this.timer % 60).padStart(2, '0');
+    document.getElementById('timerToggle').textContent = `${mm}:${ss}`;
+    this.timerTick = setTimeout(() => this.tickTimer(), 1000);
+  }
+  events() {
+    document.getElementById('prev').onclick = () => this.prev();
+    document.getElementById('next').onclick = () => this.next();
+    document.getElementById('buildNext').onclick = () => this.next();
+    document.querySelectorAll('.step-pill').forEach(p => {
+      p.addEventListener('click', () => { this.build = Number(p.dataset.step); this.renderBuild(); });
+    });
+    document.getElementById('startTalk').onclick = () => {
+      this.show(1);
+      if (!this.timerOn) { this.timerOn = true; this.tickTimer(); }
+    };
+    document.getElementById('timerToggle').onclick = () => this.toggleTimer();
+    document.getElementById('notesToggle').onclick = () => document.getElementById('speakerNotes').classList.toggle('open');
+    document.getElementById('overviewToggle').onclick = () => document.getElementById('overview').classList.add('open');
+    document.getElementById('closeOverview').onclick = () => document.getElementById('overview').classList.remove('open');
+    document.getElementById('overview').addEventListener('click', e => {
+      if (e.target.id === 'overview') e.currentTarget.classList.remove('open');
+    });
+    document.getElementById('fullscreenToggle').onclick = () => this.fullscreen();
+    document.addEventListener('pointermove', () => this.showControls(), { passive: true });
+    document.addEventListener('keydown', e => {
+      if (e.target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      this.showControls();
+      if (['ArrowRight', ' ', 'PageDown', 'ArrowDown'].includes(e.key)) { e.preventDefault(); this.next(); }
+      else if (['ArrowLeft', 'PageUp', 'ArrowUp'].includes(e.key)) { e.preventDefault(); this.prev(); }
+      else if (e.key === 'Home') this.show(0, true);
+      else if (e.key === 'End') this.show(this.slides.length - 1, true);
+      else if (e.key.toLowerCase() === 'n') document.getElementById('speakerNotes').classList.toggle('open');
+      else if (['g', 'o'].includes(e.key.toLowerCase())) document.getElementById('overview').classList.toggle('open');
+      else if (e.key.toLowerCase() === 'f') this.fullscreen();
+      else if (e.key.toLowerCase() === 'e') editor.toggle();
+      else if (e.key === 'Escape') {
+        document.getElementById('overview').classList.remove('open');
+        document.getElementById('speakerNotes').classList.remove('open');
+      }
+    });
+    // Ignore touch swipes starting on interactive controls/plots
+    let startX = 0, ignoreTouch = false;
+    document.addEventListener('touchstart', e => {
+      ignoreTouch = Boolean(e.target.closest('input, button, svg#objectivePlot, .overview-panel'));
+      startX = e.changedTouches[0].screenX;
+    }, { passive: true });
+    document.addEventListener('touchend', e => {
+      if (ignoreTouch) return;
+      const dx = e.changedTouches[0].screenX - startX;
+      if (Math.abs(dx) > 65) dx < 0 ? this.next() : this.prev();
+    }, { passive: true });
+    // Ignore wheel navigation while scrolling inside overview modal
+    let lock = false;
+    document.addEventListener('wheel', e => {
+      if (e.target.closest('.overview-panel') || lock || Math.abs(e.deltaY) < 22) return;
+      lock = true;
+      e.deltaY > 0 ? this.next() : this.prev();
+      setTimeout(() => lock = false, 520);
+    }, { passive: true });
+    addEventListener('popstate', () => {
+      const m = location.hash.match(/^#slide-(\d+)$/);
+      if (m) this.show(Number(m[1]) - 1, true);
+    });
+  }
+  fullscreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.();
+  }
+}
+
+/* Subtle ambient golden flour-dust particles (dark slides only, DPR 1, 30fps cap) */
+const ambientCanvas = document.getElementById('ambientCanvas');
+const actx = ambientCanvas.getContext('2d');
+let ambientActive = true;
+const dust = Array.from({ length: 26 }, () => ({
+  x: Math.random() * 1920,
+  y: Math.random() * 1080,
+  r: 1.4 + Math.random() * 2.8,
+  vx: (Math.random() - 0.5) * 0.28,
+  vy: -0.18 - Math.random() * 0.35,
+  a: 0.14 + Math.random() * 0.28,
+  phase: Math.random() * Math.PI * 2
+}));
+function setAmbientActive(on) {
+  ambientActive = on;
+  ambientCanvas.style.display = on ? 'block' : 'none';
+}
+let lastDustTime = 0;
+function renderDust(now) {
+  requestAnimationFrame(renderDust);
+  if (!ambientActive || document.hidden || now - lastDustTime < 33) return;
+  lastDustTime = now;
+  actx.clearRect(0, 0, 1920, 1080);
+  for (const p of dust) {
+    p.phase += 0.028;
+    p.x += p.vx + Math.sin(p.phase) * 0.25;
+    p.y += p.vy;
+    if (p.y < -10) { p.y = 1090; p.x = Math.random() * 1920; }
+    if (p.x < -10) p.x = 1930;
+    if (p.x > 1930) p.x = -10;
+    const alpha = p.a * (0.45 + 0.55 * Math.sin(p.phase));
+    actx.fillStyle = `rgba(246, 200, 112, ${alpha})`;
+    actx.beginPath();
+    actx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    actx.fill();
+  }
+}
+requestAnimationFrame(renderDust);
+
+const deck = new SlidePresentation();
+
+/* Inline editing */
+const editor = {
+  active: false,
+  toggle() {
+    this.active = !this.active;
+    document.body.classList.toggle('editing', this.active);
+    editables.forEach(el => el.contentEditable = String(this.active));
+    const b = document.getElementById('editToggle');
+    b.classList.toggle('active', this.active);
+    b.textContent = this.active ? '✓ Xong · E' : '✎ Chỉnh chữ · E';
+    if (!this.active) this.save();
+  },
+  save() { try { localStorage.setItem(editKey, JSON.stringify(editables.map(el => el.innerHTML))); } catch {} },
+  reset() {
+    editables.forEach((el, i) => el.innerHTML = originals[i]);
+    try { localStorage.removeItem(editKey); } catch {}
+  }
+};
+editables.forEach(el => el.addEventListener('input', () => editor.save()));
+document.getElementById('resetEdits').onclick = () => editor.reset();
+document.getElementById('editToggle').onclick = () => editor.toggle();
+const hot = document.querySelector('.edit-hotzone'), editButton = document.getElementById('editToggle');
+let editHide;
+hot.onmouseenter = () => { clearTimeout(editHide); editButton.classList.add('show'); };
+hot.onmouseleave = () => editHide = setTimeout(() => { if (!editor.active && !editButton.matches(':hover')) editButton.classList.remove('show'); }, 420);
+editButton.onmouseenter = () => clearTimeout(editHide);
+editButton.onmouseleave = () => editHide = setTimeout(() => { if (!editor.active) editButton.classList.remove('show'); }, 420);
+
+/* Slide 2 — Poll hover spotlight + selection */
+document.querySelectorAll('.poll-choice').forEach(btn => {
+  btn.addEventListener('pointermove', e => {
+    const r = btn.getBoundingClientRect();
+    btn.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`);
+    btn.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`);
+  });
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.poll-choice').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    const names = { bread: '100 bánh mì', mix: '60 bánh mì + 40 bánh ngọt', sweet: '40 bánh ngọt' };
+    const fb = document.getElementById('pollFeedback');
+    fb.classList.add('picked');
+    fb.textContent = `✓ Đã ghi nhận dự đoán: ${names[btn.dataset.choice]}. Cùng kiểm chứng ngay bằng mô hình toán học nhé!`;
+  });
+});
+
+/* Formatting & Counter */
+function vi(n, d = 0) { return Number(n).toLocaleString('vi-VN', { maximumFractionDigits: d, minimumFractionDigits: 0 }); }
+function animateResult() {
+  const el = document.getElementById('resultCounter');
+  if (!el) return;
+  const end = Number(el.dataset.number), start = performance.now(), duration = 1000;
+  const frame = now => {
+    const t = Math.min(1, (now - start) / duration);
+    const v = Math.round(end * (1 - Math.pow(1 - t, 3)));
+    el.textContent = `${vi(v)}đ`;
+    if (t < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+/* Slide 6 — Iso-profit Line (coordinate origin 76,364; scale x=4.5, y=3.6) */
+function objectiveEndpoints(F) {
+  const pts = [];
+  const add = (x, y) => {
+    if (x >= -1e-6 && x <= 120 + 1e-6 && y >= -1e-6 && y <= 80 + 1e-6 && !pts.some(p => Math.abs(p.x - x) < 1e-4 && Math.abs(p.y - y) < 1e-4)) {
+      pts.push({ x, y });
+    }
+  };
+  add(0, F / 15);
+  add(120, (F - 1200) / 15);
+  add(F / 10, 0);
+  add((F - 1200) / 10, 80);
+  return pts.length >= 2 ? [pts[0], pts[1]] : null;
+}
+function updateObjective() {
+  const slider = document.getElementById('profitSlider');
+  if (!slider) return;
+  const F = Number(slider.value);
+  const line = document.getElementById('objectiveLine');
+  const out = document.getElementById('profitOut');
+  const status = document.getElementById('objectiveStatus');
+  const hit = document.getElementById('objectiveHit');
+  const beacon = document.getElementById('beaconRing');
+
+  out.textContent = `${vi(F * 1000)}đ`;
+  out.classList.toggle('is-max', F === 1200);
+
+  const pts = objectiveEndpoints(F);
+  if (pts) {
+    line.setAttribute('x1', 76 + pts[0].x * 4.5);
+    line.setAttribute('y1', 364 - pts[0].y * 3.6);
+    line.setAttribute('x2', 76 + pts[1].x * 4.5);
+    line.setAttribute('y2', 364 - pts[1].y * 3.6);
+    line.setAttribute('stroke', F === 1200 ? '#0f766e' : F > 1200 ? '#9ca3af' : '#d94e3b');
+    line.style.display = 'block';
+  } else {
+    line.style.display = 'none';
+  }
+
+  hit.classList.toggle('on', F === 1200);
+  beacon.classList.toggle('on', F === 1200);
+
+  if (F > 1200) {
+    status.textContent = 'Không còn phương án hợp lệ: F vượt quá mức tối đa 1.200.000đ.';
+    status.className = 'explore-status bad';
+  } else if (F === 1200) {
+    status.textContent = '★ Chạm cực đại tại đỉnh B(60, 40)! Đường lợi nhuận trùng khít đường nguyên liệu.';
+    status.className = 'explore-status max';
+  } else {
+    status.textContent = 'Đường mục tiêu đang cắt qua miền nghiệm — kéo tăng F để tìm điểm chạm xa nhất.';
+    status.className = 'explore-status';
+  }
+}
+document.getElementById('profitSlider').addEventListener('input', updateObjective);
+document.querySelectorAll('.preset-row .chip-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('profitSlider').value = btn.dataset.f;
+    updateObjective();
+  });
+});
+
+/* Click / drag point probe inside Slide 6 SVG */
+const plot = document.getElementById('objectivePlot');
+const probeDot = document.getElementById('probeDot');
+function probePoint(e) {
+  const pt = plot.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(plot.getScreenCTM().inverse());
+  if (p.x < 76 || p.x > 616 || p.y < 76 || p.y > 364) return;
+  const x = (p.x - 76) / 4.5;
+  const y = (364 - p.y) / 3.6;
+  probeDot.setAttribute('cx', p.x);
+  probeDot.setAttribute('cy', p.y);
+  probeDot.style.display = 'block';
+  const used = 2 * x + 3 * y;
+  const profit = 10000 * x + 15000 * y;
+  const valid = x + y <= 100.001 && y <= 40.001 && used <= 240.001;
+  const box = document.getElementById('probeBox');
+  if (valid) {
+    box.innerHTML = `<span><b>✓ HỢP LỆ</b> · (${vi(x, 1)}, ${vi(y, 1)}) · Bột: ${vi(used, 1)}/240</span><b>${vi(profit)}đ</b>`;
+  } else {
+    const reasons = [
+      x + y > 100.001 ? 'tổng > 100' : null,
+      y > 40.001 ? 'ngọt > 40' : null,
+      used > 240.001 ? 'bột > 240' : null
+    ].filter(Boolean).join(', ');
+    box.innerHTML = `<span><b>✕ NGOÀI MIỀN</b> · (${vi(x, 1)}, ${vi(y, 1)}) · ${reasons}</span>`;
+  }
+}
+plot.addEventListener('pointerdown', e => { plot.setPointerCapture(e.pointerId); probePoint(e); });
+plot.addEventListener('pointermove', e => { if (e.buttons) probePoint(e); });
+
+/* Slide 8 — Sensitivity Simulator with live morphing polygon */
+function verticesFor(R) {
+  const L = [
+    { a: 1, b: 0, c: 0 },
+    { a: 0, b: 1, c: 0 },
+    { a: 1, b: 1, c: 100 },
+    { a: 0, b: 1, c: 40 },
+    { a: 2, b: 3, c: R }
+  ];
+  const out = [];
+  for (let i = 0; i < L.length; i++) {
+    for (let j = i + 1; j < L.length; j++) {
+      const A = L[i], B = L[j], det = A.a * B.b - B.a * A.b;
+      if (Math.abs(det) < 1e-8) continue;
+      const x = (A.c * B.b - B.c * A.b) / det;
+      const y = (A.a * B.c - B.a * A.c) / det;
+      if (x >= -1e-6 && y >= -1e-6 && x + y <= 100.001 && y <= 40.001 && 2 * x + 3 * y <= R + 0.001 &&
+          !out.some(v => Math.abs(v.x - x) < 0.01 && Math.abs(v.y - y) < 0.01)) {
+        out.push({ x: Math.max(0, x), y: Math.max(0, y) });
+      }
+    }
+  }
+  return out;
+}
+
+function updateSimulator() {
+  const bp = Math.max(0, Number(document.getElementById('breadProfit').value) || 0);
+  const sp = Math.max(0, Number(document.getElementById('sweetProfit').value) || 0);
+  const R = Math.max(0, Number(document.getElementById('flourLimit').value) || 0);
+  const vs = verticesFor(R);
+
+  // Order polygon vertices counter-clockwise around centroid for SVG
+  const cx = vs.reduce((s, v) => s + v.x, 0) / Math.max(1, vs.length);
+  const cy = vs.reduce((s, v) => s + v.y, 0) / Math.max(1, vs.length);
+  const polyVerts = [...vs].sort((u, v) => Math.atan2(u.y - cy, u.x - cx) - Math.atan2(v.y - cy, v.x - cx));
+  const sx = x => 44 + x * 2.75; // 120 * 2.75 = 330 -> 374
+  const sy = y => 268 - y * 2.5; // 80 * 2.5 = 200 -> 68
+
+  document.getElementById('simPoly').setAttribute('points', polyVerts.map(v => `${sx(v.x).toFixed(1)},${sy(v.y).toFixed(1)}`).join(' '));
+
+  // Flour constraint line clipped to x:[0..120], y:[0..96]
+  const fPts = [];
+  const addF = (x, y) => {
+    if (x >= -0.01 && x <= 120.01 && y >= -0.01 && y <= 96.01 && !fPts.some(p => Math.hypot(p.x - x, p.y - y) < 0.05)) fPts.push({ x, y });
+  };
+  addF(0, R / 3);
+  addF(R / 2, 0);
+  addF(120, (R - 240) / 3);
+  addF((R - 288) / 2, 96);
+  const fl = document.getElementById('simFlourLine');
+  if (fPts.length >= 2) {
+    fl.setAttribute('x1', sx(fPts[0].x)); fl.setAttribute('y1', sy(fPts[0].y));
+    fl.setAttribute('x2', sx(fPts[1].x)); fl.setAttribute('y2', sy(fPts[1].y));
+    fl.style.display = 'block';
+  } else fl.style.display = 'none';
+
+  const scored = [...vs].sort((u, v) => u.x - v.x || u.y - v.y).map(v => ({
+    ...v, profit: bp * v.x + sp * v.y, flour: 2 * v.x + 3 * v.y
+  }));
+  const max = Math.max(0, ...scored.map(v => v.profit));
+  const best = scored.filter(v => Math.abs(v.profit - max) < 0.01);
+
+  const dots = document.getElementById('simDots');
+  dots.innerHTML = '';
+  scored.forEach(v => {
+    const isBest = Math.abs(v.profit - max) < 0.01;
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    c.setAttribute('cx', sx(v.x));
+    c.setAttribute('cy', sy(v.y));
+    c.setAttribute('r', isBest ? 8 : 5);
+    c.setAttribute('fill', isBest ? '#f3b859' : '#fff');
+    c.setAttribute('stroke', isBest ? '#15100e' : '#0f766e');
+    c.setAttribute('stroke-width', isBest ? 3 : 2.5);
+    dots.appendChild(c);
+  });
+
+  const rows = document.getElementById('simRows');
+  rows.innerHTML = '';
+  scored.forEach(v => {
+    const tr = document.createElement('tr');
+    if (Math.abs(v.profit - max) < 0.01) tr.className = 'optimal';
+    [`(${vi(v.x, 1)}, ${vi(v.y, 1)})`, `${vi(bp * v.x, 1)}k`, `${vi(sp * v.y, 1)}k`, vi(R - v.flour, 1), `${vi(v.profit, 1)}k`].forEach(t => {
+      const td = document.createElement('td');
+      td.textContent = t;
+      tr.appendChild(td);
+    });
+    rows.appendChild(tr);
+  });
+
+  const bestText = best.map(v => `(${vi(v.x, 1)}, ${vi(v.y, 1)})`).join(' & ');
+  document.getElementById('simResult').innerHTML = vs.length
+    ? `Tối ưu mới: <b>${bestText}</b><br>Tổng lãi lớn nhất: <b>${vi(max, 1)} nghìn đồng</b>`
+    : 'Không có phương án khả thi với mức nguyên liệu này.';
+}
+['breadProfit', 'sweetProfit', 'flourLimit'].forEach(id => document.getElementById(id).addEventListener('input', updateSimulator));
+document.querySelectorAll('.sim-preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('breadProfit').value = btn.dataset.bp;
+    document.getElementById('sweetProfit').value = btn.dataset.sp;
+    document.getElementById('flourLimit').value = btn.dataset.r;
+    updateSimulator();
+  });
+});
+
+/* Slide 10 — Quiz + Confetti burst + point reveal */
+function burstConfetti() {
+  const layer = document.getElementById('confettiLayer');
+  layer.innerHTML = '';
+  const colors = ['#f3b859', '#0f766e', '#d94e3b', '#1d5fa7', '#ff8b5e'];
+  for (let i = 0; i < 24; i++) {
+    const el = document.createElement('span');
+    el.className = 'confetti-piece';
+    const angle = (Math.PI * 2 * i) / 24 + Math.random() * 0.25;
+    const dist = 70 + Math.random() * 110;
+    el.style.left = '45%';
+    el.style.top = '58%';
+    el.style.background = colors[i % colors.length];
+    el.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+    el.style.setProperty('--dy', `${Math.sin(angle) * dist - 30}px`);
+    el.style.setProperty('--rot', `${(Math.random() - 0.5) * 520}deg`);
+    layer.appendChild(el);
+  }
+  setTimeout(() => { layer.innerHTML = ''; }, 1050);
+}
+
+document.querySelectorAll('.quiz-options button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.quiz-options button').forEach(b => b.classList.remove('chosen-yes', 'chosen-no'));
+    const isYes = btn.dataset.answer === 'yes';
+    btn.classList.add(isYes ? 'chosen-yes' : 'chosen-no');
+    const box = document.getElementById('quizResponse');
+    box.classList.add('correct');
+    box.innerHTML = isYes
+      ? `<b>Chính xác! M(50, 30) hoàn toàn hợp lệ</b> và nằm gọn bên trong miền nghiệm (lãi <b>950.000đ</b>).`
+      : `<b>Kiểm tra lại nhé!</b> Cả 3 bất phương trình đều thỏa nên <b>M(50, 30) vẫn hợp lệ</b> (chỉ chưa tối ưu bằng đỉnh B(60, 40)).`;
+    const checks = document.createElement('div');
+    checks.className = 'quiz-checks';
+    checks.innerHTML = `
+      <div class="q-check" style="animation-delay:.05s">✓ 50+30 = 80 ≤ 100</div>
+      <div class="q-check" style="animation-delay:.15s">✓ 30 ≤ 40</div>
+      <div class="q-check" style="animation-delay:.25s">✓ 100+90 = 190 ≤ 240</div>`;
+    box.appendChild(checks);
+    const pg = document.getElementById('quizPointGroup');
+    pg.style.opacity = '1';
+    pg.style.transform = 'scale(1)';
+    if (isYes) burstConfetti();
+  });
+});
+
+updateObjective();
+updateSimulator();
+</script>
+</body>
+</html>
